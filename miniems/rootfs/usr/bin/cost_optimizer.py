@@ -565,7 +565,17 @@ class CostOptimizer:
         return self._grid_charge_kwh_bilanz.get(date.today())
 
     def today_efficiency(self) -> float | None:
+        """The Deye's (production − losses) ÷ production – display only.
+
+        Not a battery efficiency: the loss counter holds every loss of the day
+        (standby, grid charging, battery), divided by PV alone. Decisions and
+        the ROI use the battery round trip (set_round_trip) instead.
+        """
         return self._efficiency.get(date.today())
+
+    def set_round_trip(self, eta: float | None) -> None:
+        """The battery round trip the EMS decides with (learned or default)."""
+        self._round_trip = eta
 
     async def avg_discharge_tariff_eur_kwh(self, days: int = 7) -> float | None:
         """What a stored kWh is worth when it is later discharged.
@@ -642,10 +652,16 @@ class CostOptimizer:
         bilanz = self.today_grid_charge_kwh_bilanz()
         if bilanz is None or bilanz <= 0:
             return None
-        eta = self.today_efficiency()
-        if eta is None or eta <= 0:
-            return None
+        # v4.2.8: the battery round trip, not the inverter's loss ratio.
+        eta = getattr(self, "_round_trip", None) or 0.9
+        # Configured value, else the one derived from the discharge history
+        # (avg_discharge_tariff_eur_kwh(), refreshed by the EMS every tick and
+        # cached per day). Before v4.2.9 the sensor stayed empty unless the
+        # tariff was typed in by hand, although miniEMS already knew it.
         avg_discharge_tariff = self._cfg.avg_discharge_tariff_eur_kwh
+        if avg_discharge_tariff <= 0:
+            cached = self._discharge_tariff_cache
+            avg_discharge_tariff = cached[1] if cached is not None and cached[1] else 0.0
         if avg_discharge_tariff <= 0:
             return None
 
@@ -739,6 +755,10 @@ class CostOptimizer:
             "today_feed_in_kwh":            round(self.today_feed_in_kwh(), 3),
             "today_feed_in_revenue_eur":    round(self.today_feed_in_revenue_eur(), 6),
             "today_cost_without_grid_charge": round(max(0.0, grid_cost - gc_cost), 6),
+            # v4.2.9: what a bought kWh really cost today (grid cost ÷ import).
+            "today_avg_paid_price_eur_kwh": (
+                round(grid_cost / self.today_grid_import_kwh(), 5)
+                if self.today_grid_import_kwh() >= 0.1 else None),
             "week_grid_cost_eur":           round(self.week_grid_cost_eur(), 6),
             "week_pv_savings_eur":          round(self.week_pv_saved_eur(), 6),
             "today_kwh_high_rate":          round(self._kwh_high_rate.get(today, 0.0), 3),
@@ -772,6 +792,17 @@ class CostOptimizer:
         year  = await self._store.query_year(today.year)
 
         base = self.summary()
+        # Rolling 7 days: the past six days from daily_stats plus today's live
+        # value. Before v4.2.9 the week was summed from memory, which holds
+        # only today after a restart – the sensor then counted from the
+        # restart on (01.12.2026: 22.83 € instead of about 60 €).
+        week_rows = await self._store.query_recent_days(7)
+        past = [r for r in week_rows
+                if 0 < (today - date.fromisoformat(str(r["date"]))).days < 7]
+        base["week_grid_cost_eur"] = round(
+            sum(r.get("grid_cost_eur") or 0.0 for r in past) + self._grid_cost_eur.get(today, 0.0), 6)
+        base["week_pv_savings_eur"] = round(
+            sum(r.get("pv_savings_eur") or 0.0 for r in past) + self._pv_saved_eur.get(today, 0.0), 6)
         base.update({
             "month_grid_cost_eur":  round(month.get("grid_cost_eur", 0.0), 6),
             "month_pv_savings_eur": round(month.get("pv_savings_eur", 0.0), 6),

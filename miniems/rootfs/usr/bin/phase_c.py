@@ -252,6 +252,7 @@ class PhaseCMixin:
                   "plan_inputs": self._plan_inputs}
         out: dict[str, Any] = {
             "peak_price_eur": self._peak_price,
+            **self._battery_kwh_price(now),
             "battery_min_soc": cfg.battery_min_soc,
             "timeline_slots": self._timeline_slots,
             "plan_inputs": self._plan_inputs,
@@ -265,6 +266,25 @@ class PhaseCMixin:
         out["next_action"] = next_action(tl, now, _ACTION_OF_MODE.get(self._mode))
         out["alerts"] = self._alerts(result)
         return out
+
+    def _battery_kwh_price(self, now: datetime) -> dict[str, Any]:
+        """v4.2.9: what a kWh from the battery costs when bought at the cheapest
+        price of the next 24 h – that price ÷ the round trip in use."""
+        eta = self._round_trip_eta()
+        rates = []
+        for s in self._timeline_slots:
+            try:
+                start = datetime.fromisoformat(s["start"])
+            except (KeyError, ValueError):
+                continue
+            if s.get("price_eur_kwh") is not None and start < now + timedelta(hours=24):
+                rates.append(s["price_eur_kwh"])
+        cheapest = min(rates) if rates else None
+        return {
+            "round_trip_eta": round(eta, 3),
+            "cheapest_price_24h_eur": cheapest,
+            "battery_kwh_price_eur": round(cheapest / eta, 5) if cheapest is not None and eta > 0 else None,
+        }
 
     def _phase_c_warnings(self) -> list[str]:
         cfg = self._cfg

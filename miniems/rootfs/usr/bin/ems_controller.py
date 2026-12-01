@@ -25,7 +25,7 @@ from const import (
     SUN_ENTITY,
     EMSMode,
 )
-from battery_learning import ROUND_TRIP_BOUNDS, LearnedBattery, learn_battery
+from battery_learning import LearnedBattery, learn_battery
 from battery_plan import Action, BatteryPlan, plan_battery
 from energy_plan import EnergyPlan, compute_energy_plan
 from forecast_learning import ForecastCorrections, learn_corrections
@@ -271,6 +271,8 @@ class EMSController(PhaseBMixin, PhaseCMixin):
         # replaces the flat hot-water share in the bridge plan below.
         await self._update_maintenance(now, bat_soc)
         await self._update_learning(now)
+        if hasattr(self._optimizer, "set_round_trip"):
+            self._optimizer.set_round_trip(self._round_trip_eta())
         # A5 (3): negative price with a full battery – store heat instead.
         unpaid_full = self._update_negative_price_actuators(price, bat_soc)
         if self._hot_water is not None and cfg.negative_price_enabled:
@@ -1193,33 +1195,33 @@ class EMSController(PhaseBMixin, PhaseCMixin):
         return total * self._load_factor()
 
     def _round_trip_eta(self) -> float:
-        """Round-trip efficiency a bought kWh suffers (A7a: learned, when on)."""
-        lb = self._learned_battery
-        if self._cfg.battery_learned_values_enabled and lb is not None and lb.round_trip:
-            return lb.round_trip
-        return self._measured_eta() or _DEFAULT_ETA
+        """Round-trip efficiency a bought kWh suffers: grid → battery → house.
 
-    def _measured_eta(self) -> float | None:
-        """Today's measured inverter efficiency – None unless plausible.
+        The battery's learned round trip (A7a, battery_learning.py: η_dc × η_dis²
+        over the last 14 days, only with enough data and inside
+        ROUND_TRIP_BOUNDS), else _DEFAULT_ETA.
 
-        The value is a running ratio of today's counters, (production − losses)
-        ÷ production. In the morning production is tiny and the losses dominate:
-        on 17.11.2026 it read −1000 % at 09:39, 11 % at 13:49 and 44 % at 15:00.
-        Taken as round trip, 11 % made one bought kWh cost 27.4 ct ÷ 0.11 – the
-        day plan stopped grid charging in the middle of the low-price window and
-        then held the battery through the evening peak. Outside the bounds a
-        learned round trip may take (ROUND_TRIP_BOUNDS) the caller uses its
-        default instead.
+        Never the inverter's (production − losses) ÷ production (v4.2.8): the
+        Deye's loss counter holds every loss of the day – standby, grid
+        charging, battery in and out – but is divided by the PV yield alone.
+        In winter the losses stay at ~3.5 kWh a day while PV swings between 2
+        and 15 kWh, so the ratio measured the weather: 69 % on a sunny day made
+        a kWh bought at 27.4 ct cost 39.8 ct – dearer than HOCH – and grid
+        charging never paid; on 17.11.2026 it read 11 %.
         """
-        eta = self._optimizer.today_efficiency()
-        if eta is None or not ROUND_TRIP_BOUNDS[0] <= eta <= ROUND_TRIP_BOUNDS[1]:
-            return None
-        return eta
+        lb = self._learned_battery
+        if lb is not None and lb.round_trip:
+            return lb.round_trip
+        return _DEFAULT_ETA
+
+    def _round_trip_source(self) -> str:
+        lb = self._learned_battery
+        return "learned" if lb is not None and lb.round_trip else "default"
 
     def _discharge_eta(self) -> float:
-        """Share of a stored kWh that reaches the house (A7a: learned, when on)."""
+        """Share of a stored kWh that reaches the house (A7a learned, else √round trip)."""
         lb = self._learned_battery
-        if self._cfg.battery_learned_values_enabled and lb is not None and lb.eta_discharge:
+        if lb is not None and lb.round_trip and lb.eta_discharge:
             return lb.eta_discharge
         return self._round_trip_eta() ** 0.5
 
@@ -1250,7 +1252,10 @@ class EMSController(PhaseBMixin, PhaseCMixin):
     def _learning_dict(self) -> dict:
         return {
             "battery": self._learned_battery.as_dict() if self._learned_battery else None,
-            "battery_in_use": self._cfg.battery_learned_values_enabled,
+            # v4.2.8: the learned round trip is always used once valid.
+            "battery_in_use": self._round_trip_source() == "learned",
+            "round_trip_in_use": round(self._round_trip_eta(), 3),
+            "round_trip_source": self._round_trip_source(),
             "forecast": self._corrections.as_dict(),
             "pv_correction_in_use": self._cfg.pv_correction_enabled,
             "plan_feedback_in_use": self._cfg.plan_feedback_enabled,
@@ -1680,7 +1685,7 @@ class EMSController(PhaseBMixin, PhaseCMixin):
         slots = self._build_plan_slots(now, price, pv_w)
         if slots is None:
             return   # _build_plan_slots set the status
-        eta = self._measured_eta() or _DEFAULT_ETA
+        eta = self._round_trip_eta()
         self._bridge_plan = plan_bridge(
             slots,
             stored_kwh=bat_kwh_use,
@@ -1887,7 +1892,7 @@ class EMSController(PhaseBMixin, PhaseCMixin):
         # miniEMS steers it; grid-charge windows exist only with battery control.
         battery = None
         if bat_kwh_use is not None and bat_kwh_free is not None:
-            eta = self._measured_eta()
+            eta = self._round_trip_eta()
             # Grid-charge windows the energy plan will buy: a battery kWh used
             # for hot water before them is bought there, not refilled by PV.
             ep = self._energy_plan
@@ -2216,8 +2221,8 @@ class EMSController(PhaseBMixin, PhaseCMixin):
     def _grid_charge_pays_legacy(self, price: float) -> bool:
         """The pre-A3 gate: η × historical discharge tariff − price > margin."""
         tariff = self._discharge_tariff
-        eff = self._measured_eta()
-        if tariff is None or eff is None:
+        eff = self._round_trip_eta()
+        if tariff is None:
             return True
 
         margin = eff * tariff - price

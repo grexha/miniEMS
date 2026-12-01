@@ -1,5 +1,55 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 4.2.9
+
+### Added
+
+- **Preis-Sensoren in HA:**
+  - `sensor.miniems_electricity_price` – aktueller Strompreis (€/kWh), mit
+    Preisstufe sowie höchstem und günstigstem Preis der nächsten 24 h als Attribut.
+  - `sensor.miniems_today_avg_paid_price` – heute tatsächlich bezahlter
+    Ø-Preis = Netzkosten ÷ Netzbezug.
+  - `sensor.miniems_battery_kwh_price` – was eine kWh aus dem Akku kostet,
+    wenn sie zum günstigsten Preis der nächsten 24 h gekauft wird: dieser
+    Preis ÷ Rundlauf-Wirkungsgrad (Attribute: Preis, Wirkungsgrad).
+
+### Fixed
+
+- **Wochenwerte nach einem Neustart:** `week_grid_cost` und
+  `week_pv_savings` wurden aus dem Arbeitsspeicher summiert, der nach einem
+  Neustart nur den heutigen Tag enthält – sie zählten dann erst ab dem
+  Neustart (am 01.12. in der Anlage 22,83 € statt rund 60 €). Jetzt kommen die
+  sechs Vortage aus der Datenbank, wie bei Monat und Jahr.
+- **ROI der Netzladung ohne Eingabe:** Der Sensor blieb leer, solange
+  `avg_discharge_tariff_eur_kwh` nicht von Hand gesetzt war, obwohl miniEMS
+  den Entladetarif aus der Historie ableitet. Jetzt gilt der abgeleitete Wert,
+  ein eingetragener Wert hat weiter Vorrang.
+
+
+## 4.2.8
+
+### Fixed
+
+- **Wirkungsgrad für Entscheidungen jetzt aus dem Akku, nicht aus den
+  Deye-Verlusten.** Bisher galt als Rundlauf-Wirkungsgrad einer gekauften kWh
+  (Produktion − Verluste) ÷ Produktion aus den Tageszählern des Deye. Der
+  Verlustzähler enthält aber alle Verluste des Tages – Eigenverbrauch,
+  Netzladen, Akku rein und raus – und wird nur durch die PV-Erzeugung geteilt.
+  Im Winter liegen die Verluste bei rund 3,5 kWh am Tag, die PV schwankt
+  zwischen 2 und 15 kWh: Der Wert maß das Wetter. Lag er im Plausibilitätsband
+  (65–98 %, z. B. 69 % am sonnigen 28.11.), wurde er genommen – eine bei 27,4 ct
+  gekaufte kWh kostete rechnerisch 39,8 ct, mehr als HOCH, und Netzladen lohnte
+  sich nie.
+  - Gate, Entladesperre, Tagesplan, Überbrückungsplan, altes
+    Wirtschaftlichkeits-Gate, Warmwasser-Nachkaufpreis und der ROI-Sensor
+    rechnen jetzt mit dem gelernten Akku-Rundlauf (A7a, 14 Tage, nur innerhalb
+    65–98 %) bzw. 90 %, solange noch nichts gelernt ist.
+  - Der Schalter `battery_learned_values_enabled` entfällt: Der gelernte Wert
+    gilt immer, sobald er gültig ist. `/api/status` → `learning` zeigt
+    `round_trip_in_use` und `round_trip_source` (`learned` / `default`).
+  - `today_efficiency_pct` bleibt als Anzeige des Deye-Verhältnisses.
+
+
 ## 4.2.7
 
 ### Changed

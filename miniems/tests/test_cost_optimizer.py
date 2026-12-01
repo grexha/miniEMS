@@ -294,9 +294,15 @@ class TestRoi:
     def test_roi_none_without_bilanz(self, opt):
         assert opt.today_grid_charge_roi_eur() is None
 
-    def test_roi_none_without_efficiency(self, opt):
+    def test_roi_uses_the_battery_round_trip(self, opt):
+        """v4.2.8: not the inverter's (production − losses) ÷ production."""
         opt._grid_charge_kwh_bilanz[date.today()] = 5.0
-        assert opt.today_grid_charge_roi_eur() is None
+        opt._efficiency[date.today()] = 0.15          # cloudy day loss ratio – ignored
+        opt._cfg.avg_discharge_tariff_eur_kwh = 0.35
+        opt._grid_charge_cost_eur[date.today()] = 1.0
+        assert opt.today_grid_charge_roi_eur() == pytest.approx(5 * 0.9 * 0.35 - 1.0)  # default
+        opt.set_round_trip(0.8)
+        assert opt.today_grid_charge_roi_eur() == pytest.approx(5 * 0.8 * 0.35 - 1.0)
 
     def test_roi_none_without_configured_discharge_tariff(self, opt):
         opt._grid_charge_kwh_bilanz[date.today()] = 5.0
@@ -388,3 +394,38 @@ class TestRestoreToday:
         assert "no accounting since" in opt.get_startup_warnings()[0]
         opt.clear_startup_warnings()
         assert opt.get_startup_warnings() == []
+
+
+class TestFixesV429:
+    @pytest.mark.asyncio
+    async def test_week_comes_from_the_database_after_a_restart(self, opt):
+        """01.12.2026: 22.83 € shown, about 60 € real – memory held only today."""
+        today = date.today()
+        opt._store.recent_days = [
+            {"date": (today - timedelta(days=d)).isoformat(), "grid_cost_eur": 8.0, "pv_savings_eur": 1.0}
+            for d in range(0, 8)                       # today and 7 days back
+        ]
+        opt._grid_cost_eur[today] = 3.0               # today live (newer than the DB row)
+        opt._pv_saved_eur[today] = 0.5
+        s = await opt.summary_with_db()
+        assert s["week_grid_cost_eur"] == pytest.approx(6 * 8.0 + 3.0)   # 6 past days + today
+        assert s["week_pv_savings_eur"] == pytest.approx(6 * 1.0 + 0.5)
+
+    def test_roi_uses_the_derived_discharge_tariff(self, opt):
+        today = date.today()
+        opt._grid_charge_kwh_bilanz[today] = 5.0
+        opt._grid_charge_cost_eur[today] = 1.0
+        opt._cfg.avg_discharge_tariff_eur_kwh = 0.0
+        assert opt.today_grid_charge_roi_eur() is None              # nothing derived yet
+        opt._discharge_tariff_cache = (today, 0.36)
+        assert opt.today_grid_charge_roi_eur() == pytest.approx(5 * 0.9 * 0.36 - 1.0)
+        opt._cfg.avg_discharge_tariff_eur_kwh = 0.40                 # configured wins
+        assert opt.today_grid_charge_roi_eur() == pytest.approx(5 * 0.9 * 0.40 - 1.0)
+
+    def test_avg_paid_price(self, opt):
+        opt.record_tick(grid_power_w=2000, pv_power_w=0, load_power_w=2000, battery_power_w=0,
+                        price_eur_kwh=0.2744, interval_sec=3600)
+        assert opt.summary()["today_avg_paid_price_eur_kwh"] == pytest.approx(0.2744)
+
+    def test_no_avg_price_without_import(self, opt):
+        assert opt.summary()["today_avg_paid_price_eur_kwh"] is None
