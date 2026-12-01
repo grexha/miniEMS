@@ -330,6 +330,10 @@ async def test_status_carries_the_phase_c_blocks(make_config, fake_ws):
     assert result["timeline"]["background"]
     assert result["plan_inputs"]["prices_until"] is not None
     assert result["peak_price_eur"] == pytest.approx(0.3444)
+    # v4.2.9: cheapest price of the next 24 h ÷ round trip (default 0.9)
+    assert result["cheapest_price_24h_eur"] == pytest.approx(0.274414, abs=1e-4)
+    assert result["battery_kwh_price_eur"] == pytest.approx(0.274414 / 0.9, abs=1e-4)
+    assert result["round_trip_eta"] == pytest.approx(0.9)
     assert "plan_fidelity" in result and "alerts" in result
 
 

@@ -122,6 +122,16 @@ Datenbank wiederhergestellt.
 
 ---
 
+## Preise (seit v4.2.9)
+
+| Entität | Einheit | Beschreibung |
+|---|---|---|
+| `sensor.miniems_electricity_price` | €/kWh | Aktueller Strompreis aus `electricity_price_entity` (bei Börsenpreisen mit Aufschlägen). Attribute: `price_tier`, `peak_price_24h_eur`, `cheapest_price_24h_eur` |
+| `sensor.miniems_today_avg_paid_price` | €/kWh | Heute tatsächlich bezahlter Ø-Preis = `today_grid_cost_eur` ÷ Netzbezug heute (ab 0,1 kWh). Mit Netzladung liegt er nahe am Niedrigtarif |
+| `sensor.miniems_battery_kwh_price` | €/kWh | Was eine kWh aus dem Akku kostet, wenn sie zum günstigsten Preis der nächsten 24 h gekauft wird: dieser Preis ÷ Rundlauf-Wirkungsgrad des Akkus (gelernt, sonst 90 %). Netzladen lohnt, wenn dieser Wert unter dem späteren Preis liegt. Attribute: `cheapest_price_24h_eur`, `round_trip_eta` |
+
+---
+
 ## Wochen-/Monats-/Jahrestotale
 
 Aggregiert aus der Datenbanktabelle `daily_stats`.
@@ -237,9 +247,9 @@ Gewinn = (Netzladen kWh × Rundlauf-Wirkungsgrad des Akkus × Ø Entladetarif) �
 
 - **Positiver Wert** → Das Netzladen hat sich heute finanziell gelohnt ✅
 - **Negativer Wert** → Das Netzladen war teurer als der Nutzen ❌
-- **Keine Anzeige** → Entladetarif (`avg_discharge_tariff_eur_kwh`) nicht konfiguriert
+- **Keine Anzeige** → keine Netzladung heute oder noch keine Entlade-Historie (ohne eingetragenen `avg_discharge_tariff_eur_kwh` nimmt miniEMS seit v4.2.9 den abgeleiteten Entladetarif)
 
-> **Konfiguration erforderlich:** `avg_discharge_tariff_eur_kwh` muss auf den durchschnittlichen
+> **Optional:** `avg_discharge_tariff_eur_kwh` überschreibt den abgeleiteten Wert mit dem durchschnittlichen
 > Tarif gesetzt werden, zu dem der Speicher entladen wird (z.B. 0,394366 für reinen Abend-Hochtarif
 > oder 0,369376 für gemischte Abend-/Nacht-Entladung).
 

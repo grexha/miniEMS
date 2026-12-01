@@ -248,11 +248,9 @@ Der Wochenwert ist **rollierend** (immer die letzten 7 Tage), Monat und Jahr sin
 **kalendarisch** (starten jeweils am 1.). Alle drei bauen auf denselben Tageswerten auf,
 die oben beschrieben sind — es wird nichts neu berechnet, nur aufsummiert.
 
-!!! bug "Bekannte Einschränkung (Stand v4.2.8)"
-    Die Wochenwerte werden aus dem Arbeitsspeicher summiert, und beim Start lädt miniEMS
-    nur den heutigen Tag aus der Datenbank. Nach einem Neustart des Add-ons zählen sie
-    deshalb nur ab dem Neustart (am 01.12.2026 in der Anlage: 22,83 € statt rund 60 €).
-    Monats- und Jahreswerte kommen aus der Datenbank und sind davon nicht betroffen.
+Bis v4.2.8 wurde die Woche aus dem Arbeitsspeicher summiert und zählte nach einem
+Neustart des Add-ons nur ab dem Neustart. Seit v4.2.9 kommen die sechs Vortage aus der
+Datenbank, wie bei Monat und Jahr.
 
 ---
 
@@ -319,8 +317,10 @@ Haus), 90 %, solange noch nichts gelernt ist – nicht mehr das Deye-Verhältnis
 `Netzladekosten` ist die leistungsbasierte Summe aus „Netzladung heute“.
 
 `avg_discharge_tariff_eur_kwh` ist der Tarif, den die geladene Energie sonst beim
-Entladen (typischerweise abends/nachts zum Hochtarif) *vermieden* hat — in den
-Einstellungen konfigurierbar, Standard `0.0` = Sensor deaktiviert.
+Entladen (typischerweise abends/nachts zum Hochtarif) *vermieden* hat. Ist er in den
+Einstellungen auf `0.0` (Standard), nimmt miniEMS seit v4.2.9 den aus der Historie
+abgeleiteten Wert (entladene kWh × Preis zum Entladezeitpunkt, letzte 7 Tage); vorher
+blieb der Sensor dann leer. Ein eingetragener Wert hat Vorrang.
 
 **Beispiel:** 5,5 kWh Netzladung, η_Rundlauf = 92 %, Entladetarif 0,394 €/kWh, Ladekosten 1,51 €:
 
