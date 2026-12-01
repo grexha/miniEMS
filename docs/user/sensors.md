@@ -81,11 +81,11 @@ Akkumuliert ab Mitternacht; tägliches Rücksetzen. `state_class: total_increasi
 | Entität | Einheit | Beschreibung |
 |---|---|---|
 | `sensor.miniems_today_grid_cost_eur` | € | Tatsächliche Kosten des Netzbezugs heute |
-| `sensor.miniems_today_pv_savings_eur` | € | Einsparungen durch PV-Eigenverbrauch heute |
-| `sensor.miniems_today_load_cost_eur` | € | Hypothetische Kosten, wenn alle Last aus dem Netz bezogen würde |
+| `sensor.miniems_today_pv_savings_eur` | € | Direkt verbrauchte PV × Preis des Moments (PV über den Akku zählt nicht) |
+| `sensor.miniems_today_load_cost_eur` | € | Hypothetisch: gesamte Hauslast zum jeweils gültigen Preis, ohne PV und Akku |
 | `sensor.miniems_today_feed_in_revenue_eur` | € | Einnahmen aus Netzeinspeisung heute |
-| `sensor.miniems_today_cost_without_grid_charge` | € | Netzkosten abzüglich des für die Netzladung gezahlten Anteils |
-| `sensor.miniems_today_cost_fix_price_tariff` | € | Was die heutige Last zum Festtarif kosten würde (inkl. Grundpreis wenn konfiguriert) |
+| `sensor.miniems_today_cost_without_grid_charge` | € | Netzkosten ohne den heute in den Akku geladenen Strom (nur der direkt ins Haus gegangene Teil) |
+| `sensor.miniems_today_cost_fix_price_tariff` | € | Gesamte Hauslast × `fix_price` + `daily_base_price_eur` – Vergleichswert zu `today_load_cost_eur` |
 | `sensor.miniems_today_base_price_eur` | € | Tagesfixkosten / Grundpreis (nur wenn `daily_base_price_eur > 0` konfiguriert) |
 
 ### Was bedeuten die Kostensensoren im Vergleich?
@@ -95,16 +95,18 @@ Die verschiedenen Kostensensoren ermöglichen einen direkten Szenario-Vergleich:
 | Sensor | Szenario | Nutzen |
 |---|---|---|
 | `today_grid_cost_eur` | **Ist-Zustand**: Was du heute wirklich bezahlt hast (inkl. Netzladen) | Deine echte Tagesrechnung |
-| `today_cost_without_grid_charge` | **Ohne Netzladen**: Was es ohne die Batterieladung aus dem Netz gekostet hätte | Zeigt, ob das Netzladen die Gesamtkosten erhöht hat |
-| `today_load_cost_eur` | **Hypothetisch**: Volle Last zum dynamischen Spotpreis, als ob keine PV vorhanden wäre | Zeigt den Wert deiner PV-Anlage |
-| `today_cost_fix_price_tariff` | **Festtarif-Vergleich**: Was die gleiche Last bei einem klassischen Festtarif kosten würde | Zeigt, ob der dynamische Tarif vorteilhafter ist |
+| `today_cost_without_grid_charge` | **Davon direkt fürs Haus**: Netzkosten ohne den heute in den Akku geladenen Strom | Wie viel heute für die Akkuladung ausgegeben wurde – *nicht*, ob es sich lohnt (dafür: ROI, Ersparnis) |
+| `today_load_cost_eur` | **Ohne Anlage**: gesamte Last zum Preis deines Tarifs, ohne PV und Akku | Über mehrere Tage: Wert von PV und Akku zusammen |
+| `today_cost_fix_price_tariff` | **Festtarif**: gleiche Last zum Festpreis | Im Vergleich mit `today_load_cost_eur`: ist dein Tarif günstiger? |
 
 ---
 
 ## Tarifnutzung
 
-Last (kWh) aufgeteilt nach Strompreistarif. Tarifgrenzen werden durch
-`cheap_rate_threshold_eur` und `medium_rate_threshold_eur` in den Einstellungen festgelegt.
+Hauslast (kWh, nicht Netzbezug) aufgeteilt nach dem Preis zum Zeitpunkt des Verbrauchs.
+Tarifgrenzen sind die festen Schwellen `cheap_rate_threshold_eur` und
+`medium_rate_threshold_eur` – sie müssen zwischen den Preisstufen deines Tarifs liegen
+(Octopus: z. B. 0,30 und 0,37 €/kWh). Details: [Kosten](costs.md#kwh-je-tarifstufe).
 
 | Entität | Einheit | Beschreibung |
 |---|---|---|
@@ -184,7 +186,7 @@ gesetzt sind: `today_production_entity`, `today_losses_entity`, `battery_dischar
 
 | Entität | Einheit | Beschreibung |
 |---|---|---|
-| `sensor.miniems_today_efficiency_pct` | % | Tageswirkungsgrad des Wechselrichters |
+| `sensor.miniems_today_efficiency_pct` | % | (PV − Verluste) ÷ PV aus den Deye-Zählern – nur Anzeige, siehe unten |
 | `sensor.miniems_today_grid_charge_kwh_bilanz` | kWh | Aus dem Netz geladene Energie (Energiebilanzformel) |
 | `sensor.miniems_today_grid_charge_cost_bilanz_eur` | € | Kosten für das Netzladen heute (bilanzbasiert) |
 | `sensor.miniems_today_grid_charge_roi_eur` | € | Nettogewinn der Netzladestrategie heute |
@@ -220,7 +222,8 @@ Energie_Netzladen = Netz-Import heute − Verbrauch heute + Batterie-Entladung h
 Ein Teil des Netz-Imports deckt direkt den Haushaltsverbrauch. Die Formel subtrahiert
 diesen Anteil heraus, sodass nur der echte Batterielade-Anteil übrig bleibt.
 
-**Plausibilitätsprüfung:** Der Wert muss ≥ 0 und ≤ Batterie-Gesamtladung heute sein.
+Negative Ergebnisse werden auf 0 gesetzt. Der Eigenverbrauch des Wechselrichters (rund
+100 W) zählt mit, der Wert liegt deshalb etwas über der leistungsbasierten Netzladung.
 
 ---
 
@@ -229,7 +232,7 @@ diesen Anteil heraus, sodass nur der echte Batterielade-Anteil übrig bleibt.
 Der wichtigste Sensor für die Bewertung der Netzladestrategie:
 
 ```
-Gewinn = (Netzladen kWh × Wirkungsgrad × Ø Entladetarif) − Netzladekosten
+Gewinn = (Netzladen kWh × Rundlauf-Wirkungsgrad des Akkus × Ø Entladetarif) − Netzladekosten
 ```
 
 - **Positiver Wert** → Das Netzladen hat sich heute finanziell gelohnt ✅
@@ -242,7 +245,7 @@ Gewinn = (Netzladen kWh × Wirkungsgrad × Ø Entladetarif) − Netzladekosten
 
 **Konkretes Beispiel:**
 ```
-Netzladen: 5,5 kWh, η: 92 %, Entladetarif: 0,394 €/kWh, Ladekosten: 1,51 €
+Netzladen: 5,5 kWh, Rundlauf: 92 %, Entladetarif: 0,394 €/kWh, Ladekosten: 1,51 €
 Nutzbare Energie: 5,5 × 0,92 = 5,06 kWh
 Einsparung: 5,06 × 0,394 = 1,99 €
 ROI = 1,99 − 1,51 = +0,48 € ✅

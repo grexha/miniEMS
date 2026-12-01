@@ -82,9 +82,9 @@ Accumulate from midnight; reset daily. `state_class: total_increasing`.
 |---|---|---|
 | `sensor.miniems_today_grid_cost_eur` | € | Actual cost of grid import today |
 | `sensor.miniems_today_pv_savings_eur` | € | Savings from PV self-consumption today |
-| `sensor.miniems_today_load_cost_eur` | € | Hypothetical cost if all load were bought from grid |
+| `sensor.miniems_today_load_cost_eur` | € | Hypothetical: whole house load at the price of the moment, without PV and battery |
 | `sensor.miniems_today_feed_in_revenue_eur` | € | Revenue from grid export today |
-| `sensor.miniems_today_cost_without_grid_charge` | € | Grid cost minus the portion paid to charge the battery from grid |
+| `sensor.miniems_today_cost_without_grid_charge` | € | Grid cost without the energy charged into the battery today (only what went straight to the house) |
 | `sensor.miniems_today_cost_fix_price_tariff` | € | What today's load would cost at the fixed tariff (incl. base price if configured) |
 | `sensor.miniems_today_base_price_eur` | € | Daily standing charge / base price (only when `daily_base_price_eur > 0` configured) |
 
@@ -95,8 +95,8 @@ The different cost sensors enable direct scenario comparison:
 | Sensor | Scenario | Use |
 |---|---|---|
 | `today_grid_cost_eur` | **Actual**: What you really paid today (incl. grid charging) | Your real daily bill |
-| `today_cost_without_grid_charge` | **Without grid charging**: What it would have cost without battery charging from grid | Shows whether grid charging increased total costs |
-| `today_load_cost_eur` | **Hypothetical**: Full load at dynamic spot price, as if no PV were present | Shows the value of your PV system |
+| `today_cost_without_grid_charge` | **Straight to the house**: grid cost without today's battery charging | How much was spent on charging today – *not* whether it pays (use ROI, savings) |
+| `today_load_cost_eur` | **Without the system**: whole load at your tariff's price, no PV, no battery | Over several days: value of PV and battery together |
 | `today_cost_fix_price_tariff` | **Fixed-tariff comparison**: What the same load would cost on a classic flat tariff | Shows whether the dynamic tariff is more beneficial |
 
 ---
@@ -163,7 +163,7 @@ configuration: `today_production_entity`, `today_losses_entity`, `battery_discha
 
 | Entity | Unit | Description |
 |---|---|---|
-| `sensor.miniems_today_efficiency_pct` | % | Today's inverter efficiency |
+| `sensor.miniems_today_efficiency_pct` | % | (PV − losses) ÷ PV from the Deye counters – display only, see costs |
 | `sensor.miniems_today_grid_charge_kwh_bilanz` | kWh | Energy charged from grid into battery (energy-balance method) |
 | `sensor.miniems_today_grid_charge_cost_bilanz_eur` | € | Cost of grid charging today (balance-based) |
 | `sensor.miniems_today_grid_charge_roi_eur` | € | Net profit of the grid-charging strategy today |
@@ -199,7 +199,8 @@ grid_charge_energy = grid_import_today − load_consumption_today + battery_disc
 Part of the grid import covers household consumption directly. The formula subtracts
 this portion, leaving only the true battery-charging share.
 
-**Plausibility check:** The value must be ≥ 0 and ≤ total battery charge today.
+Negative results are set to 0. The inverter's own consumption (about 100 W) is included,
+so the value is a little above the power-based grid charge.
 
 ---
 

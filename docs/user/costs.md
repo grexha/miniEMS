@@ -69,23 +69,30 @@ PV-zu-Last_W = min(PV-Leistung_W, Last-Leistung_W)     # nie mehr, als gerade ge
 Ersparnis    += (PV-zu-Last_W / 1000) × Tick-Dauer_h × aktueller_Preis_€/kWh
 ```
 
-Die Bewertung erfolgt zum **aktuellen Spotpreis** — dieselbe kWh PV spart bei
-Hochtarif-Last mehr als bei Niedrigtarif-Last. Das ist beabsichtigt: Es zeigt den
-tatsächlichen finanziellen Nutzen deiner Anlage, nicht nur die erzeugte Energiemenge.
+Die Bewertung erfolgt zum **jeweils gültigen Preis** (bei Octopus der Preis des
+Zeitfensters) — dieselbe kWh PV spart bei Hochtarif-Last mehr als bei Niedrigtarif-Last.
+
+!!! note "PV über den Akku zählt hier nicht"
+    Gezählt wird nur PV, die im selben Moment den Hausverbrauch deckt. PV, die mittags in
+    den Akku geht und abends das Haus versorgt, erscheint nicht in diesem Wert – sie
+    senkt stattdessen die Netzkosten. Der Wert unterschätzt den Nutzen der Anlage also,
+    besonders an Tagen mit viel Akku-Nutzung.
 
 ### Gesamtlastkosten heute
 
 `sensor.miniems_today_load_cost_eur` — die **hypothetischen** Kosten, wenn dein gesamter
-Hausverbrauch heute zum jeweils aktuellen Spotpreis aus dem Netz gekommen wäre — egal, ob
+Hausverbrauch heute zum jeweils gültigen Preis aus dem Netz gekommen wäre — egal, ob
 er tatsächlich aus PV, Batterie oder Netz gedeckt wurde:
 
 ```
 Lastkosten += (Last-Leistung_W / 1000) × Tick-Dauer_h × aktueller_Preis_€/kWh
 ```
 
-Dieser Wert ist immer **größer oder gleich** den echten Netzkosten, weil PV und Batterie
-einen Teil davon abfangen. Die Differenz zwischen beiden ist ein direktes Maß für den
-Wert deiner PV-Anlage und deines Speichers zusammen.
+Meist liegt dieser Wert über den echten Netzkosten, weil PV und Batterie einen Teil
+abfangen. **An Tagen mit Netzladung kann er darunter liegen:** Dann kauft die Anlage
+mehr Strom, als das Haus am selben Tag verbraucht – Energie für den nächsten Morgen und
+die Ladeverluste. Die Differenz ist deshalb nur über mehrere Tage ein Maß für den Wert von
+PV und Speicher zusammen.
 
 Die Kosten selbst sind — wie bei den Netzkosten oben — zwingend tick-basiert, weil dafür
 der Preis zu jedem Zeitpunkt gebraucht wird. Die zugrunde liegende **kWh-Menge**
@@ -146,44 +153,83 @@ jeweils aktuellen Preis aufsummiert.
 
 ### Kosten ohne Netzladung
 
-`sensor.miniems_today_cost_without_grid_charge` — was deine Netzrechnung heute gewesen
-wäre, **wenn die Batterie nicht aus dem Netz geladen worden wäre**:
+`sensor.miniems_today_cost_without_grid_charge` — die Netzkosten **ohne den Strom, der
+heute in die Batterie geladen wurde**, also nur der Teil, der direkt ins Haus ging:
 
 ```
 Kosten ohne Netzladung = max(0, Netzkosten_heute − Netzladekosten_heute)
 ```
 
-Zeigt unmittelbar, ob die Netzladestrategie deine Gesamtkosten heute erhöht oder gesenkt
-hat, sobald du sie mit den echten Netzkosten vergleichst.
+Als Netzladekosten nimmt miniEMS die bilanzbasierte Variante
+(`today_grid_charge_cost_bilanz_eur`, siehe unten), wenn sie verfügbar ist, sonst die
+leistungsbasierte (`today_grid_charge_kwh` × Preis).
+
+!!! warning "Das ist nicht „was es ohne Netzladen gekostet hätte“"
+    Der Wert zieht die Kosten der Netzladung ab, aber nicht den Nutzen: Ohne Netzladen wäre
+    die Energie, die der Akku später abgibt, zu einem späteren, meist teureren Preis aus
+    dem Netz gekommen. Der Vergleich mit den Netzkosten zeigt deshalb nur, wie viel heute
+    für die Akkuladung ausgegeben wurde – **nicht, ob sich das Netzladen gelohnt hat**.
+    Dafür ist der [ROI der Netzladestrategie](#roi-der-netzladestrategie) da, für längere
+    Zeiträume die [Ersparnis](#ersparnis-gegen-einen-haushalt-ohne-anlage-seit-v420).
 
 ### Kosten zum Festpreis
 
-`sensor.miniems_today_cost_fix_price_tariff` — zum Vergleich: was dieselbe Tageslast bei
-einem klassischen **Festpreistarif** gekostet hätte, statt bei deinem dynamischen Tarif:
+`sensor.miniems_today_cost_fix_price_tariff` — was der **gesamte Hausverbrauch** heute bei
+einem klassischen Festpreistarif gekostet hätte, wenn er komplett aus dem Netz käme:
 
 ```
 Kosten_Festpreis = Gesamtlast_kWh_heute × fix_price + daily_base_price_eur
 ```
 
 `fix_price` (Standard 0,30 €/kWh) und der optionale Tages-Grundpreis
-`daily_base_price_eur` (Standard 0, taucht als eigener Sensor
-`sensor.miniems_today_base_price_eur` auf, sobald er gesetzt ist) sind in den
-[Einstellungen](configuration.md) konfigurierbar. Damit lässt sich auf einen Blick
-beantworten, ob sich der dynamische Tarif für dich lohnt.
+`daily_base_price_eur` (Standard 0, eigener Sensor `sensor.miniems_today_base_price_eur`,
+sobald gesetzt) sind in den [Einstellungen](configuration.md) einstellbar.
+
+PV und Akku spielen hier keine Rolle. Der passende Vergleichswert ist deshalb
+`today_load_cost_eur` (dieselbe Last zum Preis deines Tarifs), **nicht** die Netzkosten.
+Der Unterschied beantwortet, ob dein Tarif günstiger ist als der Festpreis – nicht, was
+die Anlage bringt.
+
+!!! note "Grundpreis nur auf einer Seite"
+    `daily_base_price_eur` wird nur in diesem Festpreis-Szenario addiert, nicht in
+    `today_load_cost_eur` oder den Netzkosten. Wenn beide Tarife eine Grundgebühr haben,
+    trage hier die Differenz der Grundgebühren ein (oder 0).
+
+### kWh je Tarifstufe
+
+`sensor.miniems_today_kwh_low_rate`, `_medium_rate`, `_high_rate` (und dieselben für den
+Kalendermonat, `month_kwh_…`) teilen den **Hausverbrauch** – nicht den Netzbezug – nach dem
+Preis zum Zeitpunkt des Verbrauchs auf:
+
+```
+Preis < cheap_rate_threshold_eur                       → niedrig
+cheap_rate_threshold_eur ≤ Preis < medium_rate_threshold_eur → mittel
+Preis ≥ medium_rate_threshold_eur                      → hoch
+```
+
+Die Grenzen sind die festen Schwellen aus den Einstellungen, auch wenn die relativen
+Preisklassen (A1) eingeschaltet sind – so bleibt die Statistik über Monate vergleichbar.
+Sie müssen **zwischen** den Preisstufen deines Tarifs liegen, sonst landet alles in einer
+Stufe. Für Octopus (27,44 / 34,44 / 39,44 ct) passen z. B. 0,30 und 0,37 €/kWh.
+
+Weil der Hausverbrauch gezählt wird, zeigen die Sensoren, **wann** das Haus Strom braucht,
+nicht, wann gekauft wurde. Strom, der nachts günstig in den Akku geladen und abends
+verbraucht wird, zählt als „hoch“.
 
 ---
 
 ## Die vier Kosten-Szenarien im Vergleich
 
-Vier Sensoren beantworten zusammen dieselbe Frage aus vier Blickwinkeln — praktisch für
-eine gemeinsame Dashboard-Karte oder einen Automatisierungsvergleich:
-
 | Sensor | Szenario | Beantwortet |
 |---|---|---|
-| `today_grid_cost_eur` | **Ist-Zustand** — was du heute wirklich bezahlt hast (inkl. Netzladen) | Deine echte Tagesrechnung |
-| `today_cost_without_grid_charge` | **Ohne Netzladen** — was es ohne die Batterieladung aus dem Netz gekostet hätte | Erhöht das Netzladen deine Kosten? |
-| `today_load_cost_eur` | **Ohne Anlage** — volle Last zum dynamischen Preis, als gäbe es weder PV noch Batterie | Was bringt dir deine Anlage insgesamt? |
-| `today_cost_fix_price_tariff` | **Festtarif-Vergleich** — dieselbe Last bei einem klassischen Festpreis | Lohnt sich der dynamische Tarif? |
+| `today_grid_cost_eur` | **Ist-Zustand** — was du heute wirklich für Netzbezug bezahlt hast (inkl. Netzladen) | Deine echte Tagesrechnung (ohne Grundpreis, ohne Einspeisung) |
+| `today_cost_without_grid_charge` | **Davon direkt fürs Haus** — Netzkosten ohne den heute in den Akku geladenen Strom | Wie viel heute für die Akkuladung ausgegeben wurde – *nicht*, ob es sich lohnt |
+| `today_load_cost_eur` | **Ohne Anlage** — gesamte Last zum Preis deines Tarifs, als gäbe es weder PV noch Akku | Über mehrere Tage: was PV und Akku zusammen bringen |
+| `today_cost_fix_price_tariff` | **Festtarif** — dieselbe Last zum Festpreis | Im Vergleich mit `today_load_cost_eur`: ist dein Tarif günstiger als der Festpreis? |
+
+Ob sich die **Netzladung** lohnt, beantworten der
+[ROI-Sensor](#roi-der-netzladestrategie) (je Tag) und die
+[Ersparnis-Kachel](#ersparnis-gegen-einen-haushalt-ohne-anlage-seit-v420) (7 Tage / Monat).
 
 ---
 
@@ -202,6 +248,12 @@ Der Wochenwert ist **rollierend** (immer die letzten 7 Tage), Monat und Jahr sin
 **kalendarisch** (starten jeweils am 1.). Alle drei bauen auf denselben Tageswerten auf,
 die oben beschrieben sind — es wird nichts neu berechnet, nur aufsummiert.
 
+!!! bug "Bekannte Einschränkung (Stand v4.2.8)"
+    Die Wochenwerte werden aus dem Arbeitsspeicher summiert, und beim Start lädt miniEMS
+    nur den heutigen Tag aus der Datenbank. Nach einem Neustart des Add-ons zählen sie
+    deshalb nur ab dem Neustart (am 01.12.2026 in der Anlage: 22,83 € statt rund 60 €).
+    Monats- und Jahreswerte kommen aus der Datenbank und sind davon nicht betroffen.
+
 ---
 
 ## Erweiterte Auswertung (optional)
@@ -213,16 +265,24 @@ Sie **ergänzen**, ersetzen aber nicht die Werte oben.
 
 ### Wechselrichter-Wirkungsgrad
 
-`sensor.miniems_today_efficiency_pct` — wie viel der heute produzierten PV-Energie
-tatsächlich nutzbar ankommt (der Rest geht als Umwandlungsverlust im Wechselrichter
-verloren):
+`sensor.miniems_today_efficiency_pct` — das Verhältnis der Deye-Tageszähler:
 
 ```
 η = (PV-Produktion_heute − Verluste_heute) / PV-Produktion_heute × 100
 ```
 
-**Beispiel:** 32,5 kWh Produktion, 2,6 kWh Verluste → η = 92,0 %. Typische Werte liegen
-zwischen 88 % und 95 %.
+!!! warning "Kein Wirkungsgrad im eigentlichen Sinn"
+    Der Verlustzähler des Deye enthält **alle** Verluste des Tages: Eigenverbrauch des
+    Wechselrichters rund um die Uhr, Laden aus dem Netz, Akku rein und raus. Geteilt wird
+    aber nur durch die PV-Erzeugung. Im Sommer, mit viel PV, ergibt das plausible 85–95 %.
+    Im Winter liegen die Verluste weiter bei rund 3–4 kWh am Tag, die PV aber nur bei
+    2–15 kWh – der Wert schwankt dann zwischen negativ und 80 % und misst eher das Wetter.
+    Im Tagesverlauf ist er morgens oft stark negativ, weil die Verluste der Nacht schon
+    gezählt sind.
+
+    Seit v4.2.8 ist der Sensor **nur noch Anzeige**. Entscheidungen und der ROI-Sensor
+    rechnen mit dem gelernten Rundlauf-Wirkungsgrad des Akkus (siehe
+    [Konfiguration](configuration.md), `battery_learned_values_enabled`).
 
 ### Netzladung (Energiebilanz)
 
@@ -238,22 +298,31 @@ Energie_Netzladen = Netz-Import_heute − Hausverbrauch_heute + Batterie-Entladu
 Haushaltsverbrauch. Die Formel zieht diesen Anteil ab, sodass nur der tatsächliche
 Batterielade-Anteil übrig bleibt.
 
+Die Formel rechnet alles, was nicht ins Haus ging, der Netzladung zu – auch den
+Eigenverbrauch des Wechselrichters in dieser Zeit (rund 100 W). Sie liegt deshalb etwas
+über der leistungsbasierten Netzladung. Die Kosten (`today_grid_charge_cost_bilanz_eur`)
+sind diese kWh × dem mittleren Preis der leistungsbasierten Netzladung.
+
 ### ROI der Netzladestrategie
 
 `sensor.miniems_today_grid_charge_roi_eur` — der wichtigste Sensor, um zu beurteilen, ob
 sich Netzladen heute **finanziell gelohnt hat**:
 
 ```
-nutzbare_Energie = Netzladung_kWh_bilanz × η
+nutzbare_Energie = Netzladung_kWh_bilanz × η_Rundlauf
 Einsparung       = nutzbare_Energie × avg_discharge_tariff_eur_kwh
 ROI              = Einsparung − Netzladekosten
 ```
+
+`η_Rundlauf` ist seit v4.2.8 der gelernte Rundlauf-Wirkungsgrad des Akkus (Netz → Akku →
+Haus), 90 %, solange noch nichts gelernt ist – nicht mehr das Deye-Verhältnis oben.
+`Netzladekosten` ist die leistungsbasierte Summe aus „Netzladung heute“.
 
 `avg_discharge_tariff_eur_kwh` ist der Tarif, den die geladene Energie sonst beim
 Entladen (typischerweise abends/nachts zum Hochtarif) *vermieden* hat — in den
 Einstellungen konfigurierbar, Standard `0.0` = Sensor deaktiviert.
 
-**Beispiel:** 5,5 kWh Netzladung, η = 92 %, Entladetarif 0,394 €/kWh, Ladekosten 1,51 €:
+**Beispiel:** 5,5 kWh Netzladung, η_Rundlauf = 92 %, Entladetarif 0,394 €/kWh, Ladekosten 1,51 €:
 
 ```
 nutzbare Energie = 5,5 × 0,92        = 5,06 kWh
