@@ -272,7 +272,7 @@ beobachten, dann live. Was ein Baustein entscheidet, steht im Protokoll und in
 | `battery_plan_enabled` | `false` | **A6** – Der Akku-Tagesplan entscheidet (Slot 0). Aus = er wird trotzdem berechnet und angezeigt (Schattenbetrieb); Abweichungen zur tatsächlichen Entscheidung stehen im Log. Braucht Stundenmodell und Solcast-Detailprognose. |
 | `battery_plan_style` | `careful` | `careful` (PV × 0,85, Last × 1,1), `balanced`, `bold`. |
 | `battery_plan_switch_cost_eur` | `0.01` | Kosten je Aktionswechsel im Plan – hält ihn ruhig. |
-| `battery_learned_values_enabled` | `false` | **A7a** – Gelernte Akku-Wirkungsgrade statt der Wechselrichter-Effizienz im Gate, in der Sperre und im Plan. Gelernt wird immer (`learning.battery`). |
+| `battery_learned_values_enabled` | – | **Entfällt seit v4.2.8.** Der gelernte Akku-Rundlauf (A7a) gilt immer, sobald er gültig ist (65–98 %), sonst 90 %. Das Verhältnis (Produktion − Verluste) ÷ Produktion des Deye fließt in keine Entscheidung mehr ein. Welcher Wert gilt, steht in `/api/status` → `learning.round_trip_in_use` und `round_trip_source`. |
 | `pv_correction_enabled` | `false` | **A7b** – PV-Prognose je Tagesstunde mit Messung ÷ Prognose korrigieren (0,3–2,0). |
 | `plan_feedback_enabled` | `false` | **A7c** – Last (0,8–1,25) und PV (0,7–1,2) um die systematische Abweichung korrigieren. |
 | `day_ahead_enabled` | `false` | **A9** – für Börsenpreise: „gleich günstig“ als Band, kurze günstige Ausreißer beenden die Überbrückung nicht, V1 über den ganzen günstigen Lauf, Mittelpreis je Slot. Für Zeitfenster-Tarife ohne Wirkung. |

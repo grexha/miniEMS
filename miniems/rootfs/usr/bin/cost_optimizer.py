@@ -565,7 +565,17 @@ class CostOptimizer:
         return self._grid_charge_kwh_bilanz.get(date.today())
 
     def today_efficiency(self) -> float | None:
+        """The Deye's (production − losses) ÷ production – display only.
+
+        Not a battery efficiency: the loss counter holds every loss of the day
+        (standby, grid charging, battery), divided by PV alone. Decisions and
+        the ROI use the battery round trip (set_round_trip) instead.
+        """
         return self._efficiency.get(date.today())
+
+    def set_round_trip(self, eta: float | None) -> None:
+        """The battery round trip the EMS decides with (learned or default)."""
+        self._round_trip = eta
 
     async def avg_discharge_tariff_eur_kwh(self, days: int = 7) -> float | None:
         """What a stored kWh is worth when it is later discharged.
@@ -642,9 +652,8 @@ class CostOptimizer:
         bilanz = self.today_grid_charge_kwh_bilanz()
         if bilanz is None or bilanz <= 0:
             return None
-        eta = self.today_efficiency()
-        if eta is None or eta <= 0:
-            return None
+        # v4.2.8: the battery round trip, not the inverter's loss ratio.
+        eta = getattr(self, "_round_trip", None) or 0.9
         avg_discharge_tariff = self._cfg.avg_discharge_tariff_eur_kwh
         if avg_discharge_tariff <= 0:
             return None

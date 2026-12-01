@@ -253,7 +253,7 @@ Phase A of the [overall plan](../../roadmap/gesamtplan.md) (German). **Every bui
 | `battery_plan_enabled` | `false` | **A6** – the battery day plan decides (slot 0). Off = it is still computed and shown (shadow mode); differences to the real decision are logged. |
 | `battery_plan_style` | `careful` | `careful` (PV × 0.85, load × 1.1), `balanced`, `bold`. |
 | `battery_plan_switch_cost_eur` | `0.01` | Cost per change of action in the plan – keeps it calm. |
-| `battery_learned_values_enabled` | `false` | **A7a** – use the learned battery efficiencies. Always learned (`learning.battery`). |
+| `battery_learned_values_enabled` | – | **Obsolete since v4.2.8.** The learned battery round trip (A7a) always applies once valid (65–98 %), else 90 %. The Deye's (production − losses) ÷ production no longer enters any decision. See `/api/status` → `learning.round_trip_in_use` and `round_trip_source`. |
 | `pv_correction_enabled` | `false` | **A7b** – correct the PV forecast per hour of day (0.3–2.0). |
 | `plan_feedback_enabled` | `false` | **A7c** – correct load (0.8–1.25) and PV (0.7–1.2) by the systematic deviation. |
 | `day_ahead_enabled` | `false` | **A9** – for exchange prices: a band instead of equality, short cheap outliers do not end the bridging, V1 over the whole cheap run, mean price per slot. No effect on time-of-use tariffs. |

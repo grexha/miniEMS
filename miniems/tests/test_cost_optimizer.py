@@ -294,9 +294,15 @@ class TestRoi:
     def test_roi_none_without_bilanz(self, opt):
         assert opt.today_grid_charge_roi_eur() is None
 
-    def test_roi_none_without_efficiency(self, opt):
+    def test_roi_uses_the_battery_round_trip(self, opt):
+        """v4.2.8: not the inverter's (production − losses) ÷ production."""
         opt._grid_charge_kwh_bilanz[date.today()] = 5.0
-        assert opt.today_grid_charge_roi_eur() is None
+        opt._efficiency[date.today()] = 0.15          # cloudy day loss ratio – ignored
+        opt._cfg.avg_discharge_tariff_eur_kwh = 0.35
+        opt._grid_charge_cost_eur[date.today()] = 1.0
+        assert opt.today_grid_charge_roi_eur() == pytest.approx(5 * 0.9 * 0.35 - 1.0)  # default
+        opt.set_round_trip(0.8)
+        assert opt.today_grid_charge_roi_eur() == pytest.approx(5 * 0.8 * 0.35 - 1.0)
 
     def test_roi_none_without_configured_discharge_tariff(self, opt):
         opt._grid_charge_kwh_bilanz[date.today()] = 5.0

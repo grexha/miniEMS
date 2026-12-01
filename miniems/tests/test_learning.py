@@ -183,33 +183,36 @@ class TestUse:
         assert on._pv_factor(t.replace(hour=13)) == 0.8
         assert on._load_factor() == 1.2
 
-    def test_learned_eta_only_with_switch(self, make_config, fake_ws):
+    def test_learned_round_trip_is_used_without_a_switch(self, make_config, fake_ws):
+        """v4.2.8: the learned battery round trip always applies once valid."""
         lb = learn_battery([_day(i) for i in range(7)], 10.0)
         ctrl = make_controller(make_config, fake_ws)
+        assert ctrl._round_trip_eta() == pytest.approx(0.9)       # nothing learned yet
+        assert ctrl._round_trip_source() == "default"
         ctrl._learned_battery = lb
-        assert ctrl._round_trip_eta() == pytest.approx(0.9)       # FakeOptimizer's value
-        on = make_controller(make_config, fake_ws, battery_learned_values_enabled=True)
-        on._learned_battery = lb
-        assert on._round_trip_eta() == pytest.approx(0.729)
-        assert on._discharge_eta() == pytest.approx(0.9)
+        assert ctrl._round_trip_eta() == pytest.approx(0.729)
+        assert ctrl._discharge_eta() == pytest.approx(0.9)
+        assert ctrl._round_trip_source() == "learned"
+        assert ctrl._learning_dict()["round_trip_in_use"] == pytest.approx(0.729)
 
-    @pytest.mark.parametrize("measured", [-10.0, -0.5, 0.0, 0.11, 0.44, 1.2, None])
-    def test_implausible_measured_eta_falls_back_to_default(self, make_config, fake_ws, measured):
-        """17.11.2026: today's running inverter efficiency read 11 % at 13:49 –
-        the day plan stopped grid charging in the low-price window."""
+    @pytest.mark.parametrize("ratio", [-10.0, -0.5, 0.0, 0.11, 0.44, 0.69, 0.77, 1.2, None])
+    def test_inverter_loss_ratio_never_decides(self, make_config, fake_ws, ratio):
+        """(production − losses) ÷ production measured the weather, not the
+        battery: 11 % on 17.11.2026, 69 % on the sunny 28.11.2026 – a kWh at
+        27.4 ct then cost 39.8 ct and grid charging never paid."""
         ctrl = make_controller(make_config, fake_ws)
-        ctrl._optimizer._efficiency = measured
-        assert ctrl._measured_eta() is None
+        ctrl._optimizer._efficiency = ratio
         assert ctrl._round_trip_eta() == pytest.approx(0.9)       # _DEFAULT_ETA
         assert ctrl._discharge_eta() == pytest.approx(0.9 ** 0.5)
 
-    def test_plausible_measured_eta_is_used(self, make_config, fake_ws):
-        ctrl = make_controller(make_config, fake_ws)
-        ctrl._optimizer._efficiency = 0.77
-        assert ctrl._round_trip_eta() == pytest.approx(0.77)
-
-    def test_implausible_eta_does_not_block_legacy_gate(self, make_config, fake_ws):
+    def test_sunny_day_ratio_does_not_block_legacy_gate(self, make_config, fake_ws):
         ctrl = make_controller(make_config, fake_ws)
         ctrl._discharge_tariff = 0.3944
-        ctrl._optimizer._efficiency = 0.11
-        assert ctrl._grid_charge_pays_legacy(0.2744) is True
+        ctrl._optimizer._efficiency = 0.69          # 28.11.2026
+        assert ctrl._grid_charge_pays_legacy(0.2744) is True     # 0.9 × 39.4 − 27.4 > 2 ct
+
+    def test_learned_round_trip_decides_the_legacy_gate(self, make_config, fake_ws):
+        ctrl = make_controller(make_config, fake_ws)
+        ctrl._discharge_tariff = 0.3444
+        ctrl._learned_battery = learn_battery([_day(i) for i in range(7)], 10.0)   # 0.729
+        assert ctrl._grid_charge_pays_legacy(0.2744) is False    # 0.729 × 34.4 − 27.4 < 2 ct
