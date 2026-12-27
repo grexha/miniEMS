@@ -5,6 +5,7 @@ import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.data_entry_flow import FlowResult
 
 from . import (
@@ -22,16 +23,15 @@ _STEP_USER_SCHEMA = vol.Schema(
 )
 
 
-async def _test_connection(base_url: str) -> bool:
+async def _test_connection(hass, base_url: str) -> bool:
     """Return True if GET /api/status responds with HTTP 200."""
     url = f"{base_url.rstrip('/')}/api/status"
     try:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(
-                url, timeout=aiohttp.ClientTimeout(total=8)
-            ) as resp:
-                return resp.status == 200
-    except Exception:
+        async with async_get_clientsession(hass).get(
+            url, timeout=aiohttp.ClientTimeout(total=8)
+        ) as resp:
+            return resp.status == 200
+    except (aiohttp.ClientError, TimeoutError):
         return False
 
 
@@ -49,7 +49,7 @@ class MiniEMSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             base_url = user_input[CONF_BASE_URL].strip().rstrip("/")
             if not base_url.startswith(("http://", "https://")):
                 errors[CONF_BASE_URL] = "invalid_url"
-            elif not await _test_connection(base_url):
+            elif not await _test_connection(self.hass, base_url):
                 errors["base"] = "cannot_connect"
             else:
                 await self.async_set_unique_id(DOMAIN)

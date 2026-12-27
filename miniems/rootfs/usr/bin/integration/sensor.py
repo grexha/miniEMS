@@ -866,7 +866,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator: MiniEMSCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: MiniEMSCoordinator = entry.runtime_data
 
     device_info = DeviceInfo(
         identifiers={(DOMAIN, "miniems_addon")},

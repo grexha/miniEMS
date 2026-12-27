@@ -8,6 +8,7 @@ from typing import Any
 import aiohttp
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .failsafe import FailsafeWatch
@@ -18,6 +19,7 @@ DOMAIN = "miniems"
 # Fired on the HA event bus for automations (A10, later C7).
 EVENT_ALERT = "miniems_alert"
 _ISSUE_FAILSAFE = "failsafe_triggered"
+_TIMEOUT = aiohttp.ClientTimeout(connect=5, total=10)
 
 
 class MiniEMSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -40,21 +42,10 @@ class MiniEMSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._status_url = f"{self._base_url}/api/status"
         # C7: alert keys already announced as miniems_alert events.
         self._alert_keys: set[str] | None = None
-        self._session: aiohttp.ClientSession | None = None
+        # HA's shared session: no own connection pool to open or close.
+        self._session = async_get_clientsession(hass)
         # A10: resets the add-on's actuators when it stops reporting.
         self.failsafe = FailsafeWatch()
-
-    async def _async_setup(self) -> None:
-        """Create the persistent aiohttp session."""
-        self._session = aiohttp.ClientSession(
-            timeout=aiohttp.ClientTimeout(connect=5, total=10)
-        )
-
-    async def async_shutdown(self) -> None:
-        """Close session on integration unload."""
-        if self._session and not self._session.closed:
-            await self._session.close()
-        await super().async_shutdown()
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch /api/status; on a long outage run the add-on's failsafe."""
@@ -95,12 +86,8 @@ class MiniEMSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """
         from homeassistant.exceptions import HomeAssistantError
 
-        if not self._session or self._session.closed:
-            self._session = aiohttp.ClientSession(
-                timeout=aiohttp.ClientTimeout(connect=5, total=10)
-            )
         try:
-            async with self._session.post(f"{self._base_url}{path}", json=payload) as resp:
+            async with self._session.post(f"{self._base_url}{path}", json=payload, timeout=_TIMEOUT) as resp:
                 data = await resp.json(content_type=None)
                 if resp.status != 200:
                     raise HomeAssistantError(
@@ -145,12 +132,8 @@ class MiniEMSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         Raises UpdateFailed on any error so HA marks all entities unavailable.
         """
-        if not self._session or self._session.closed:
-            self._session = aiohttp.ClientSession(
-                timeout=aiohttp.ClientTimeout(connect=5, total=10)
-            )
         try:
-            async with self._session.get(self._status_url) as resp:
+            async with self._session.get(self._status_url, timeout=_TIMEOUT) as resp:
                 if resp.status != 200:
                     raise UpdateFailed(f"miniEMS API returned HTTP {resp.status}")
                 data: dict[str, Any] = await resp.json()

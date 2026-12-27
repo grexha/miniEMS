@@ -14,6 +14,16 @@
 - **Schreibende Anfragen nur noch als JSON** (sonst HTTP 415) – Schutz gegen
   Formular-POSTs von fremden Seiten.
 
+### Changed
+
+- **Integration nach HA-Standard:** HTTP über HAs gemeinsame Session statt
+  eigener Sessions (der doppelte Start legte eine zweite, nie geschlossene an),
+  Coordinator in `entry.runtime_data`, `miniems.hot_water_adhoc` nutzt den
+  Coordinator statt eigenem HTTP-Code. Manifest mit Doku-Link, Issue-Tracker,
+  Codeowner und den Abhängigkeiten `frontend`/`http`.
+- **CI:** neuer Workflow „Tests“ (Add-on-Tests und Integrationstests gegen
+  echtes HA, `tests_ha/`); alle GitHub Actions auf Commit-SHAs gepinnt.
+
 ### Removed
 
 - `mqtt_publisher.py` und `ha_sensor_publisher.py` (rund 770 Zeilen) – nie

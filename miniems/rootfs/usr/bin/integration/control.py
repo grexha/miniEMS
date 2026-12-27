@@ -29,7 +29,7 @@ def device_info(entry: ConfigEntry) -> DeviceInfo:
 
 
 def coordinator_of(hass: HomeAssistant, entry: ConfigEntry) -> MiniEMSCoordinator:
-    return hass.data[DOMAIN][entry.entry_id]
+    return entry.runtime_data
 
 
 class MiniEMSControlEntity(CoordinatorEntity[MiniEMSCoordinator]):

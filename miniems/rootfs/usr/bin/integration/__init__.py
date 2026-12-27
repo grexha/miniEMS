@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, Supp
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
@@ -111,17 +112,16 @@ async def _fetch_addon_config(hass: HomeAssistant, base_url: str) -> dict[str, A
     just means the flow card's entity fields land empty (still editable by
     hand afterwards), not a failed dashboard generation."""
     try:
-        async with aiohttp.ClientSession(
-            timeout=aiohttp.ClientTimeout(total=10)
-        ) as session:
-            async with session.get(f"{base_url.rstrip('/')}/api/config") as resp:
-                if resp.status == 200:
-                    return await resp.json()
-                _LOGGER.warning(
-                    "miniEMS: /api/config returned HTTP %s – dashboard entity "
-                    "fields will be left empty",
-                    resp.status,
-                )
+        async with async_get_clientsession(hass).get(
+            f"{base_url.rstrip('/')}/api/config", timeout=aiohttp.ClientTimeout(total=10)
+        ) as resp:
+            if resp.status == 200:
+                return await resp.json()
+            _LOGGER.warning(
+                "miniEMS: /api/config returned HTTP %s – dashboard entity "
+                "fields will be left empty",
+                resp.status,
+            )
     except (aiohttp.ClientError, TimeoutError) as err:
         _LOGGER.warning(
             "miniEMS: could not reach addon for dashboard generation: %s", err
@@ -265,26 +265,12 @@ def _register_hot_water_service(hass: HomeAssistant) -> None:
     async def _handle(call: ServiceCall) -> ServiceResponse:
         action = call.data["action"]
         for entry in hass.config_entries.async_entries(DOMAIN):
-            coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+            coordinator: MiniEMSCoordinator | None = getattr(entry, "runtime_data", None)
             if coordinator is None:
                 continue
-            url = f"{entry.data.get(CONF_BASE_URL, DEFAULT_BASE_URL).rstrip('/')}/api/hot_water/adhoc"
-            try:
-                async with aiohttp.ClientSession(
-                    timeout=aiohttp.ClientTimeout(total=15)
-                ) as session:
-                    async with session.post(url, json={"action": action}) as resp:
-                        body = await resp.json(content_type=None)
-                        if resp.status != 200:
-                            raise HomeAssistantError(
-                                f"miniEMS hot-water ad-hoc failed: "
-                                f"{(body or {}).get('error') or f'HTTP {resp.status}'}"
-                            )
-            except (aiohttp.ClientError, TimeoutError) as err:
-                raise HomeAssistantError(f"miniEMS addon not reachable: {err}") from err
-            # Show the new state at once instead of after the next poll.
-            await coordinator.async_refresh()
-            return body if isinstance(body, dict) else {}
+            # async_post raises HomeAssistantError with the add-on's message
+            # and refreshes the entities at once.
+            return await coordinator.async_post("/api/hot_water/adhoc", {"action": action})
         raise HomeAssistantError("miniEMS integration is not loaded")
 
     hass.services.async_register(
@@ -299,12 +285,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     poll_interval = entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)
 
     coordinator = MiniEMSCoordinator(hass, base_url, poll_interval)
-    await coordinator._async_setup()
 
     # Initial fetch – raises ConfigEntryNotReady if addon is unreachable
     await coordinator.async_config_entry_first_refresh()
 
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    entry.runtime_data = coordinator
 
     registry = er.async_get(hass)
 
@@ -454,6 +439,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if ok:
-        coordinator: MiniEMSCoordinator = hass.data[DOMAIN].pop(entry.entry_id)
-        await coordinator.async_shutdown()
+        await entry.runtime_data.async_shutdown()
     return ok
