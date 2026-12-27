@@ -121,7 +121,7 @@ _BOOL_FIELDS = {
     # Phase A (v4.0.0)
     "price_classes_enabled", "load_profile_enabled", "soc_aware_gate_enabled",
     "discharge_hold_enabled", "negative_price_enabled", "price_is_spot",
-    "battery_plan_enabled", "battery_learned_values_enabled", "pv_correction_enabled",
+    "battery_plan_enabled", "pv_correction_enabled",
     "plan_feedback_enabled", "hw_start_cost_enabled", "day_ahead_enabled", "hw_hygiene_enabled",
     "grid_charge_stretch_enabled",
 }

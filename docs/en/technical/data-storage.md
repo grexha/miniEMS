@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-04-07
+revision_date: 2026-12-27
 ---
 
 # Data Storage
@@ -169,23 +169,10 @@ The retention window is set by `event_log_retention_days` in config (default: 30
 
 ## HA Entity States (`sensor.miniems_*`)
 
-States are written via two paths:
-
-### MQTT Discovery (preferred)
-
-miniEMS publishes config topics to `homeassistant/sensor/miniems_*/config` on
-startup, then data to `homeassistant/sensor/miniems_*/state` on each tick.
-Sensors appear under the **miniEMS** device in HA.
-
-### REST API (fallback)
-
-```
-POST http://hassio/homeassistant/api/states/sensor.miniems_<name>
-{
-  "state": "<value>",
-  "attributes": { "unit_of_measurement": "...", "state_class": "..." }
-}
-```
+The custom integration `custom_components/miniems` creates the sensors: its
+coordinator polls `GET /api/status` every poll interval (default 30 s) and the
+entities appear under the **miniEMS** device. The add-on itself writes no
+states to HA (no MQTT, no REST push).
 
 HA stores these states in its own database. The add-on does not maintain a
 local copy beyond `status_store`.
@@ -199,8 +186,7 @@ local copy beyond `status_store`.
 Updated by `ems_loop` after every EMS tick. Read by:
 
 - `web_server` → `/api/status` → dashboard auto-refresh
-- `mqtt_publisher` → MQTT state topics
-- `ha_sensor_publisher` → REST POST to HA Core
+- integration (`coordinator.py`) → `/api/status` → `sensor.miniems_*`
 
 ### `CostOptimizer` Accumulators
 

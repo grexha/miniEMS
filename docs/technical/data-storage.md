@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-04-07
+revision_date: 2026-12-27
 ---
 
 # Datenspeicherung
@@ -196,23 +196,10 @@ festgelegt (Standard: 30 Tage).
 
 ## HA-Entity-Zustände (`sensor.miniems_*`)
 
-Zustände werden über zwei Pfade geschrieben:
-
-### MQTT Discovery (bevorzugt)
-
-miniEMS veröffentlicht Config-Topics an `homeassistant/sensor/miniems_*/config`
-beim Start, dann Daten an `homeassistant/sensor/miniems_*/state` bei jedem Tick.
-Sensoren erscheinen unter dem **miniEMS**-Gerät in HA.
-
-### REST API (Fallback)
-
-```
-POST http://hassio/homeassistant/api/states/sensor.miniems_<name>
-{
-  "state": "<wert>",
-  "attributes": { "unit_of_measurement": "...", "state_class": "..." }
-}
-```
+Die Sensoren erzeugt die Custom-Integration `custom_components/miniems`: ihr
+Coordinator fragt `GET /api/status` im Poll-Intervall ab (Standard 30 s), die
+Entities erscheinen unter dem **miniEMS**-Gerät. Das Add-on selbst schreibt
+keine Zustände nach HA (kein MQTT, kein REST-Push).
 
 HA speichert diese Zustände in seiner eigenen Datenbank. Das Add-on pflegt
 keine lokale Kopie über `status_store` hinaus.
@@ -226,8 +213,7 @@ keine lokale Kopie über `status_store` hinaus.
 Nach jedem EMS-Tick von `ems_loop` aktualisiert. Gelesen von:
 
 - `web_server` → `/api/status` → Dashboard-Auto-Refresh
-- `mqtt_publisher` → MQTT-Zustands-Topics
-- `ha_sensor_publisher` → REST POST an HA Core
+- Integration (`coordinator.py`) → `/api/status` → `sensor.miniems_*`
 
 ### `CostOptimizer`-Akkumulatoren
 

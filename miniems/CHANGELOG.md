@@ -14,6 +14,16 @@
 - **Schreibende Anfragen nur noch als JSON** (sonst HTTP 415) – Schutz gegen
   Formular-POSTs von fremden Seiten.
 
+### Removed
+
+- `mqtt_publisher.py` und `ha_sensor_publisher.py` (rund 770 Zeilen) – nie
+  eingebunden, die Sensoren kommen über die Integration. Damit entfallen
+  `aiomqtt` und `python-multipart`.
+- `battery_learned_values_enabled` – wirkungslos seit v4.2.8; die Migration
+  (Schema v28) löscht den Schlüssel.
+- Compiler im Image: gcc/musl-dev/libffi-dev werden nach `pip install` wieder
+  entfernt – Image rund 330 → 175 MB.
+
 
 ## 4.2.9
 

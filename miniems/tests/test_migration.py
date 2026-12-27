@@ -292,3 +292,9 @@ def test_v26_to_v27_leaves_min_soc_alone():
     result = migrate({"_version": 26, "battery_min_soc": 15, "battery_max_soc": 95})
     assert result["battery_min_soc"] == 15
     assert result["battery_max_soc"] == 100
+
+
+def test_v27_to_v28_drops_obsolete_learned_values_switch():
+    result = migrate({"_version": 27, "battery_learned_values_enabled": True, "battery_min_soc": 15})
+    assert "battery_learned_values_enabled" not in result
+    assert result["battery_min_soc"] == 15

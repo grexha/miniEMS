@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-04-07
+revision_date: 2026-12-27
 ---
 
 # Technical Reference
@@ -25,8 +25,6 @@ This section documents the internal design of miniEMS v1.5.3 for contributors an
 | `weather_client.py` | Calls `weather.get_forecasts` HA action; 30-min cache |
 | `store.py` | SQLite persistence for daily energy history (`/data/miniems.db`) |
 | `inverter_controller.py` | Writes charge/discharge controls to inverter entities |
-| `mqtt_publisher.py` | Publishes sensors via MQTT Discovery |
-| `ha_sensor_publisher.py` | Pushes sensor states to HA Core REST API (fallback) |
 | `web_server.py` | FastAPI; serves dashboard, settings, log, and `/api/status` |
 | `templates/dashboard.html` | Dashboard Jinja2 template with JS auto-refresh |
 | `templates/settings.html` | Settings form Jinja2 template |

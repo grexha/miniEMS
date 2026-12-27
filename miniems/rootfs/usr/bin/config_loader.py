@@ -362,7 +362,6 @@ class Config:
     # Cost of one change of action (€) – keeps the plan calm.
     battery_plan_switch_cost_eur: float = 0.01
     # A7 – learned corrections. Recorded always; used only when switched on.
-    battery_learned_values_enabled: bool = False
     pv_correction_enabled: bool = False
     plan_feedback_enabled: bool = False
     # A8 – hot water: learn the heat lost per start and charge it to every

@@ -128,6 +128,9 @@ def migrate(data: dict, *, is_fresh: bool = False) -> dict:
     if version < 27:
         data = _v26_to_v27(data)
 
+    if version < 28:
+        data = _v27_to_v28(data)
+
     data["_version"] = CURRENT_VERSION
     return data
 
@@ -496,7 +499,6 @@ _V26_DEFAULTS: dict = {
     "battery_plan_enabled": False,
     "battery_plan_style": "careful",
     "battery_plan_switch_cost_eur": 0.01,
-    "battery_learned_values_enabled": False,
     "pv_correction_enabled": False,
     "plan_feedback_enabled": False,
     "hw_start_cost_enabled": False,
@@ -534,6 +536,14 @@ def _v26_to_v27(data: dict) -> dict:
     if data.get("battery_max_soc") == 95:
         data["battery_max_soc"] = 100
         _LOGGER.info("Migration v26→v27: battery_max_soc was the old default 95 – raised to 100")
+    return data
+
+
+def _v27_to_v28(data: dict) -> dict:
+    """v27 → v28: drop battery_learned_values_enabled (v4.2.8 always uses the
+    learned battery round trip once it is valid, so the switch did nothing)."""
+    if data.pop("battery_learned_values_enabled", None) is not None:
+        _LOGGER.info("Migration v27→v28: removed battery_learned_values_enabled")
     return data
 
 
