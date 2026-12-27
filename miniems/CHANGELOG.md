@@ -16,6 +16,12 @@
 - **Nur noch Home Assistant erreicht die Weboberfläche und API:** Ingress und
   HA Core (Integration), alle anderen Adressen – auch andere Add-ons – bekommen
   HTTP 403.
+- **AppArmor-Profil neu, im Lernmodus:** passt jetzt zum Programm (vorher eine
+  Vorlage mit `file,`, die alles erlaubte). Verstöße werden nur protokolliert,
+  nicht blockiert.
+- **Feste Paketversionen mit Prüfsummen:** `requirements.txt` ist eine
+  Lock-Datei (aus `requirements.in`), Dependabot schlägt Updates vor. Die Tests
+  laufen gegen genau diese Versionen.
 
 ### Changed
 
@@ -50,8 +56,8 @@
   `aiomqtt` und `python-multipart`.
 - `battery_learned_values_enabled` – wirkungslos seit v4.2.8; die Migration
   (Schema v28) löscht den Schlüssel.
-- Compiler im Image: gcc/musl-dev/libffi-dev werden nach `pip install` wieder
-  entfernt – Image rund 330 → 175 MB.
+- Compiler im Image: alle Pakete kommen als fertige Wheels – Image rund
+  330 → 175 MB.
 
 
 ## 4.2.9
@@ -98,6 +104,9 @@
     Wirtschaftlichkeits-Gate, Warmwasser-Nachkaufpreis und der ROI-Sensor
     rechnen jetzt mit dem gelernten Akku-Rundlauf (A7a, 14 Tage, nur innerhalb
     65–98 %) bzw. 90 %, solange noch nichts gelernt ist.
+  - **Verhalten geändert:** Ohne Wirkungsgrad-Messwert wurde bisher immer
+    geladen, jetzt rechnet das Gate mit 90 %. Bei knappem Preisabstand (z. B.
+    30 ct Entladetarif, 27 ct Preis) bleibt Netzladen damit aus.
   - Der Schalter `battery_learned_values_enabled` entfällt: Der gelernte Wert
     gilt immer, sobald er gültig ist. `/api/status` → `learning` zeigt
     `round_trip_in_use` und `round_trip_source` (`learned` / `default`).

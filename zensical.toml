@@ -68,6 +68,7 @@ nav = [
     { "Warmwasser-Steuerung" = "technical/warmwasser-steuerung.md" },
     { "Energiefahrplan (Herleitung)" = "technical/energiefahrplan.md" },
     { "Geräteprofile" = "technical/geraeteprofile.md" },
+    { "AppArmor-Profil" = "technical/apparmor.md" },
     { "Devcontainer-Supervisor-Patches" = "technical/devcontainer-supervisor-patches.md" },
   ]},
   { "Roadmap" = [

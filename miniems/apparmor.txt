@@ -1,58 +1,52 @@
 #include <tunables/global>
 
-profile miniEMS flags=(attach_disconnected,mediate_deleted) {
+# Learning mode: `complain` logs what the rules below would block, but blocks
+# nothing. Remove it to enforce once the host log stays free of
+#   apparmor="ALLOWED" ... profile="..._miniems"
+# (docs/technical/apparmor.md).
+profile miniems flags=(attach_disconnected,mediate_deleted,complain) {
   #include <abstractions/base>
+  #include <abstractions/nameservice>
 
-  # Capabilities
-  file,
-  signal (send) set=(kill,term,int,hup,cont),
+  # Web server, Home Assistant and Supervisor API
+  network inet stream,
+  network inet6 stream,
+  network inet dgram,
+  network inet6 dgram,
 
-  # S6-Overlay
-  /init ix,
-  /bin/** ix,
-  /usr/bin/** ix,
-  /run/{s6,s6-rc*,service}/** ix,
-  /package/** ix,
-  /command/** ix,
-  /etc/services.d/** rwix,
-  /etc/cont-init.d/** rwix,
-  /etc/cont-finish.d/** rwix,
-  /run/{,**} rwk,
-  /dev/tty rw,
+  signal (receive),
+  signal (send) peer=@{profile_name},
 
-  # Bashio
-  /usr/lib/bashio/** ix,
+  # Docker's init process and the app: python3 /usr/bin/main.py
+  /{,usr/}sbin/docker-init mrix,
+  /dev/init mrix,
+  /usr/local/bin/python3* mrix,
+  /usr/local/lib/** mr,
+  /usr/lib/** mr,
+  /lib/** mr,
+  /usr/bin/ r,
+  /usr/bin/** r,
+
+  # Read-only system information
+  /etc/** r,
+  /usr/share/** r,
+  @{PROC}/@{pid}/** r,
+  @{PROC}/sys/** r,
+  @{PROC}/{cpuinfo,meminfo,stat} r,
+  /sys/fs/cgroup/** r,
+  /sys/devices/system/cpu/** r,
+
+  # Own data: options.json, config.json, SQLite database (k = file locks)
+  /data/ r,
+  /data/** rwk,
+  /tmp/ r,
   /tmp/** rwk,
 
-  # Access to options.json and other files within your addon
-  /data/** rw,
-
-  # Start new profile for Python application
-  /usr/bin/miniems_app.py cx -> miniems_app,
-  /usr/bin/python3 cx -> miniems_app,
-
-  profile miniems_app flags=(attach_disconnected,mediate_deleted) {
-    #include <abstractions/base>
-
-    # Receive signals from S6-Overlay
-    signal (receive) peer=*_miniEMS,
-
-    # Access to options.json and other files within your addon
-    /data/** rw,
-
-    # Access to mapped volumes specified in config.json
-    /share/** rw,
-
-    # Python and FastAPI access
-    /usr/bin/python3 r,
-    /usr/bin/python3.* ix,
-    /usr/lib/python3.*/** r,
-    /usr/bin/miniems_app.py r,
-    /tmp/** rwk,
-    /etc/passwd r,
-    /dev/tty rw,
-    /proc/** r,
-    /sys/** r,
-  }
+  # The bundled integration is copied into Home Assistant's config folder –
+  # nothing else there is readable or writable.
+  /homeassistant/ r,
+  /homeassistant/configuration.yaml r,
+  /homeassistant/custom_components/ rw,
+  /homeassistant/custom_components/miniems/ rw,
+  /homeassistant/custom_components/miniems/** rw,
 }
-
