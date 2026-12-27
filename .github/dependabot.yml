@@ -1,0 +1,17 @@
+# Weekly update PRs. The Tests workflow runs against the proposed versions.
+version: 2
+updates:
+  - package-ecosystem: pip          # requirements.in → requirements.txt (pip-compile)
+    directory: /miniems
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

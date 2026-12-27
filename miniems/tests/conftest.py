@@ -8,11 +8,26 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from unittest.mock import Mock
 
+import aiohttp
+import aioresponses.core
 import pytest
 
 import web_server
 from config_loader import Config
+
+
+class _MockedClientResponse(aiohttp.ClientResponse):
+    """aioresponses 0.7.9 does not pass the `stream_writer` that aiohttp >= 3.11
+    requires. Can go once aioresponses does."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs.setdefault("stream_writer", Mock())
+        super().__init__(*args, **kwargs)
+
+
+aioresponses.core.ClientResponse = _MockedClientResponse
 
 
 @pytest.fixture(autouse=True)
