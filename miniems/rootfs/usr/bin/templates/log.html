@@ -19,6 +19,8 @@
   <footer>{{ translations.footer or 'miniEMS v' }}{{ version }} &middot; Home Assistant Add-on</footer>
 
   <script>
+    // Escape text from HA, the config or the backend before it goes into innerHTML.
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const T = {{ translations | tojson }};
 
     function fmt(v, dec = 1) {
@@ -83,10 +85,10 @@
       if (e.entry_type === 'hw_decision' || e.entry_type === 'hw_mode') {
         // hot-water action: "WW" tag plus the hot-water mode at that moment
         return `<td><span class="log-hw">&#128703; ${T.log_hw || 'Hot water'}</span> ` +
-          `<span class="mode-badge ${fmtMode(e.mode)} log-table-mode">${e.mode || ''}</span></td>`;
+          `<span class="mode-badge ${fmtMode(e.mode)} log-table-mode">${esc(e.mode || '')}</span></td>`;
       }
       if (e.mode) {
-        return `<td><span class="mode-badge ${fmtMode(e.mode)} log-table-mode">${e.mode}</span></td>`;
+        return `<td><span class="mode-badge ${fmtMode(e.mode)} log-table-mode">${esc(e.mode)}</span></td>`;
       }
       // Legacy rows recorded before mode/reason existed – fall back to on/off.
       return `<td class="${e.state === 'on' ? 'log-on' : 'log-off'}">${e.state === 'on' ? '&#9650; ON' : '&#9660; OFF'}</td>`;
@@ -96,7 +98,7 @@
       if (e.entry_type === 'price_change') {
         return `<td>–</td>`;
       }
-      return `<td class="log-reason">${reasonLabel(e.reason)}</td>`;
+      return `<td class="log-reason">${esc(reasonLabel(e.reason))}</td>`;
     }
 
     function renderEntryPrice(e) {
@@ -116,7 +118,7 @@
 
       // Warnings banner
       const warnHtml = (d.warnings && d.warnings.length > 0)
-        ? `<div class="warnings-banner">${d.warnings.map(w => `<div class="warn-item">&#9888; ${w}</div>`).join('')}</div>`
+        ? `<div class="warnings-banner">${d.warnings.map(w => `<div class="warn-item">&#9888; ${esc(w)}</div>`).join('')}</div>`
         : '';
 
       // Simulation-mode hint (mirrors the SIM badge shown on the dashboard)
@@ -129,7 +131,7 @@
         <div class="log-summary">
           <div class="log-summary-item">
             <span class="log-summary-label">${T.tab_dashboard || 'Mode'}</span>
-            <span class="mode-badge ${fmtMode(d.mode)} log-summary-mode">${d.mode || '–'}${simBadge}</span>
+            <span class="mode-badge ${fmtMode(d.mode)} log-summary-mode">${esc(d.mode || '–')}${simBadge}</span>
           </div>
           <div class="log-summary-item">
             <span class="log-summary-label">${T.battery_soc || 'Battery SoC'}</span>

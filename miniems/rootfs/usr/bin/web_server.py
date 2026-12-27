@@ -38,6 +38,41 @@ _LOGGER = logging.getLogger(__name__)
 _DIR = Path(__file__).parent
 _TEMPLATES = Jinja2Templates(directory=str(_DIR / "templates"))
 
+# Secrets never leave the add-on through the API. A GET returns the mask;
+# posting the mask back keeps the stored value.
+_SECRET_KEYS = ("long_lived_token",)
+SECRET_MASK = "********"
+
+
+def _mask_secrets(data: Any) -> Any:
+    if not isinstance(data, dict):
+        return data
+    out = dict(data)
+    for key in _SECRET_KEYS:
+        if out.get(key):
+            out[key] = SECRET_MASK
+    return out
+
+
+def _keep_secrets(body: dict, existing: dict) -> dict:
+    """Replace a posted mask with the stored secret (or drop it if none is stored)."""
+    for key in _SECRET_KEYS:
+        if body.get(key) == SECRET_MASK:
+            if existing.get(key):
+                body[key] = existing[key]
+            else:
+                body.pop(key, None)
+    return body
+
+
+def _read_json_file(path: str) -> dict:
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
 
 async def get_ha_language(request: Request) -> str:
     """Determine UI language from HA Supervisor API or Accept-Language header."""
@@ -220,6 +255,30 @@ def create_app(
     """Create FastAPI app; status_store is the shared dict updated by EMS loop."""
     app = FastAPI(title="miniEMS", docs_url=None, redoc_url=None)
     app.state.supervisor_token = supervisor_token
+
+    @app.middleware("http")
+    async def _require_json_writes(request: Request, call_next):
+        """Every write is JSON. A cross-site form or text/plain POST cannot
+        send this content type without a CORS preflight, which is refused."""
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
+            if ctype != "application/json":
+                return JSONResponse({"error": "Content-Type must be application/json"},
+                                    status_code=415)
+        return await call_next(request)
+
+    async def _restart_addon() -> None:
+        """Restart the add-on via the Supervisor shortly after the response left."""
+        await asyncio.sleep(0.4)
+        try:
+            async with aiohttp.ClientSession() as session:
+                await session.post(
+                    SUPERVISOR_RESTART_URL,
+                    headers={"Authorization": f"Bearer {supervisor_token}"},
+                    timeout=aiohttp.ClientTimeout(total=5),
+                )
+        except Exception:
+            pass   # the process is killed before the response comes back
 
     app.mount("/static", StaticFiles(directory=str(_DIR / "static")), name="static")
 
@@ -482,15 +541,15 @@ def create_app(
                 with open(CONFIG_FILE, encoding="utf-8") as f:
                     data = json.load(f)
                 data.pop("_version", None)
-                return data
+                return _mask_secrets(data)
             except Exception as exc:
                 _LOGGER.warning("Failed to read config file: %s", exc)
         # Fall back to in-memory config
         if config is not None:
-            return {
+            return _mask_secrets({
                 f.name: getattr(config, f.name)
                 for f in dc_fields(config)
-            }
+            })
         return {}
 
     @app.post("/api/config")
@@ -500,15 +559,12 @@ def create_app(
             body = await request.json()
         except Exception:
             return JSONResponse({"error": "Invalid JSON"}, status_code=400)
+        if not isinstance(body, dict):
+            return JSONResponse({"error": "Expected a JSON object"}, status_code=400)
 
         # Load existing config to preserve unknown/internal keys
-        existing: dict = {}
-        if os.path.exists(CONFIG_FILE):
-            try:
-                with open(CONFIG_FILE, encoding="utf-8") as f:
-                    existing = json.load(f)
-            except Exception as exc:
-                _LOGGER.warning("Failed to read existing config for merge: %s", exc)
+        existing = _read_json_file(CONFIG_FILE)
+        body = _keep_secrets(body, existing)
 
         # C7: refuse entities that do not exist or have the wrong domain/unit.
         # "_force": true saves anyway (e.g. an integration not loaded yet).
@@ -533,20 +589,7 @@ def create_app(
             return JSONResponse({"error": f"Write failed: {exc}"}, status_code=500)
 
         _LOGGER.info("Config saved – scheduling addon restart")
-
-        async def _do_restart() -> None:
-            await asyncio.sleep(0.4)   # let the response reach the browser first
-            try:
-                async with aiohttp.ClientSession() as session:
-                    await session.post(
-                        SUPERVISOR_RESTART_URL,
-                        headers={"Authorization": f"Bearer {supervisor_token}"},
-                        timeout=aiohttp.ClientTimeout(total=5),
-                    )
-            except Exception:
-                pass   # process will be killed before the response comes back
-
-        asyncio.create_task(_do_restart())
+        asyncio.create_task(_restart_addon())
         return JSONResponse({"status": "restarting"})
 
     # ── Control mode: simulation / battery / heat pump, without restart ──
@@ -715,7 +758,7 @@ def create_app(
             return JSONResponse({})
         try:
             with open(path, encoding="utf-8") as f:
-                return JSONResponse(json.load(f))
+                return JSONResponse(_mask_secrets(json.load(f)))
         except (OSError, json.JSONDecodeError) as exc:
             return JSONResponse({"error": str(exc)}, status_code=500)
 
@@ -728,6 +771,8 @@ def create_app(
             body = await request.json()
         except Exception:
             return JSONResponse({"error": "Invalid JSON"}, status_code=400)
+        if isinstance(body, dict):
+            body = _keep_secrets(body, _read_json_file(path))
         try:
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(body, f, indent=2)
@@ -736,20 +781,7 @@ def create_app(
             return JSONResponse({"error": f"Write failed: {exc}"}, status_code=500)
 
         _LOGGER.info("Raw file %s saved via UI – scheduling addon restart", path)
-
-        async def _do_raw_restart() -> None:
-            await asyncio.sleep(0.4)
-            try:
-                async with aiohttp.ClientSession() as session:
-                    await session.post(
-                        SUPERVISOR_RESTART_URL,
-                        headers={"Authorization": f"Bearer {supervisor_token}"},
-                        timeout=aiohttp.ClientTimeout(total=5),
-                    )
-            except Exception:
-                pass
-
-        asyncio.create_task(_do_raw_restart())
+        asyncio.create_task(_restart_addon())
         return JSONResponse({"status": "restarting"})
 
     return app

@@ -19,6 +19,8 @@
   <footer>{{ translations.footer or 'miniEMS v' }}{{ version }} &middot; Home Assistant Add-on</footer>
 
   <script>
+    // Escape text from HA, the config or the backend before it goes into innerHTML.
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const T = {{ translations | tojson }};
 
     let allRows = [];
@@ -106,7 +108,7 @@
         const noTemp = r.avg_outdoor_temp_c === null || r.avg_outdoor_temp_c === undefined;
         return `<tr class="${noTemp ? 'db-row-no-temp' : ''}">
           ${COLS.map(c => {
-            if (c.key === 'date') return `<td class="db-date-cell">${r.date}</td>`;
+            if (c.key === 'date') return `<td class="db-date-cell">${esc(r.date)}</td>`;
             if (c.key === 'avg_outdoor_temp_c') {
               return `<td class="db-temp-cell ${tempClass(r[c.key])}">${fmt(r[c.key], 1)}</td>`;
             }

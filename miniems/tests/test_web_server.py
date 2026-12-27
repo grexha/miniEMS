@@ -514,3 +514,56 @@ def test_coerce_falls_back_to_the_config_default_type():
     assert _coerce("ev_phases_max", "1") == 1
     assert _coerce("heating_room_control_enabled", "on") is True
     assert _coerce("flex_devices", "WM:1:2") == "WM:1:2"
+
+
+class TestSecrets:
+    """The long-lived token never leaves the add-on through the API."""
+
+    def test_config_get_masks_token(self, client, _isolated_files):
+        config_file, _ = _isolated_files
+        config_file.write_text(json.dumps({"long_lived_token": "secret-abc"}))
+        assert client.get("/api/config").json()["long_lived_token"] == web_server.SECRET_MASK
+        assert client.get("/api/rawfile/config").json()["long_lived_token"] == web_server.SECRET_MASK
+
+    def test_in_memory_fallback_masks_token(self):
+        app = create_app({}, Config(long_lived_token="secret-abc"), "tok")
+        assert TestClient(app).get("/api/config").json()["long_lived_token"] == web_server.SECRET_MASK
+
+    def test_empty_token_is_not_masked(self, client):
+        assert client.get("/api/config").json()["long_lived_token"] == ""
+
+    def test_posting_mask_keeps_stored_token(self, client, _isolated_files):
+        config_file, _ = _isolated_files
+        config_file.write_text(json.dumps({"long_lived_token": "secret-abc"}))
+        client.post("/api/config", json={"long_lived_token": web_server.SECRET_MASK})
+        assert json.loads(config_file.read_text())["long_lived_token"] == "secret-abc"
+        client.post("/api/rawfile/config", json={"long_lived_token": web_server.SECRET_MASK, "a": 1})
+        assert json.loads(config_file.read_text()) == {"long_lived_token": "secret-abc", "a": 1}
+
+    def test_new_token_and_clearing_are_saved(self, client, _isolated_files):
+        config_file, _ = _isolated_files
+        config_file.write_text(json.dumps({"long_lived_token": "old"}))
+        client.post("/api/config", json={"long_lived_token": "new"})
+        assert json.loads(config_file.read_text())["long_lived_token"] == "new"
+        client.post("/api/config", json={"long_lived_token": ""})
+        assert json.loads(config_file.read_text())["long_lived_token"] == ""
+
+
+class TestJsonOnlyWrites:
+    """Cross-site forms cannot send application/json without a preflight."""
+
+    @pytest.mark.parametrize("path", ["/api/config", "/api/rawfile/config", "/api/control_mode",
+                                      "/api/override", "/api/hot_water/adhoc"])
+    def test_form_post_is_refused(self, client, _isolated_files, path):
+        config_file, _ = _isolated_files
+        r = client.post(path, content="a=1", headers={"content-type": "text/plain"})
+        assert r.status_code == 415
+        assert not config_file.exists()
+
+    def test_json_with_charset_is_accepted(self, client):
+        r = client.post("/api/config", content='{"battery_min_soc": 20}',
+                        headers={"content-type": "application/json; charset=utf-8"})
+        assert r.status_code == 200
+
+    def test_non_object_body_is_refused(self, client):
+        assert client.post("/api/config", json=[1, 2]).status_code == 400

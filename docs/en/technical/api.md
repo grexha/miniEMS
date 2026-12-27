@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-08-19
+revision_date: 2026-12-27
 ---
 
 # API Reference
@@ -7,6 +7,15 @@ revision_date: 2026-08-19
 miniEMS exposes a small HTTP API served by FastAPI on port 8080 (HA ingress).
 All endpoints are internal — they are consumed by the dashboard and the HA
 ingress proxy, not intended as a public API.
+
+Security (since v4.3.0):
+
+- Every write (POST) must send `Content-Type: application/json`, otherwise the
+  API answers **415**. A form or `text/plain` request from another site cannot
+  set this type without a CORS preflight.
+- `long_lived_token` never leaves the API: `GET /api/config` and
+  `GET /api/rawfile/config` return `"********"`. Posting the mask back keeps the
+  stored token; a new value or `""` replaces it.
 
 ---
 
@@ -153,7 +162,7 @@ The dashboard renders these with their translated text in the warnings banner.
 
 ## `GET /api/config`
 
-Returns the current configuration from `/data/config.json` as JSON (internal keys stripped).
+Returns the current configuration from `/data/config.json` as JSON (internal keys stripped, `long_lived_token` masked).
 
 Response: `application/json`
 

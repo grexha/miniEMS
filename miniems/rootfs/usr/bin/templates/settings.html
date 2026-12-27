@@ -18,6 +18,8 @@
   <div id="settings-form">Loading…</div>
 
   <script>
+    // Escape text from HA, the config or the backend before it goes into innerHTML.
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const BOOL_FIELDS = new Set([
       'battery_control_enabled', 'battery_control_simulation',
       'pv_export_priority_enabled', 'load_forecast_enabled',
@@ -378,7 +380,7 @@
           <label class="field-label" for="${key}">${f.label}</label>
           <input class="field-input" type="${inputType}" id="${key}" name="${key}"
                  ${isEntity ? `list="dl_${key}" onfocus="loadEntities('${key}')" autocomplete="off"` : ''}
-                 value="${String(value ?? '').replace(/"/g, '&quot;')}">
+                 value="${esc(value)}">
           ${isEntity ? `<datalist id="dl_${key}"></datalist>` : ''}
         </div>`;
     }
@@ -394,7 +396,7 @@
         const dl = document.getElementById('dl_' + key);
         if (!dl || !data.entities) return;
         dl.innerHTML = data.entities.map(e =>
-          `<option value="${e.entity_id}">${(e.name || '') + (e.unit ? ' [' + e.unit + ']' : '')}</option>`).join('');
+          `<option value="${esc(e.entity_id)}">${esc((e.name || '') + (e.unit ? ' [' + e.unit + ']' : ''))}</option>`).join('');
       } catch (e) { entityLoaded.delete(key); }
     }
 
@@ -551,7 +553,7 @@
         } else if (r.status === 422 && data.problems) {
           // C7: entities that do not exist or have the wrong domain/unit.
           msg.innerHTML = 'Not saved – please check: ' + data.problems.map(p =>
-            `<br><b>${p.field}</b>: ${p.entity_id} – ${p.problem}`).join('') +
+            `<br><b>${esc(p.field)}</b>: ${esc(p.entity_id)} – ${esc(p.problem)}`).join('') +
             '<br><button class="btn-secondary" onclick="saveSettings(true)">Save anyway</button>';
           msg.className = 'save-msg err';
           btn.disabled = false;

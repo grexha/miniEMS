@@ -1,5 +1,20 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 4.3.0
+
+### Security
+
+- **XSS in der Weboberfläche geschlossen:** Entity-Namen und Einheiten aus HA,
+  Warnungen, Gründe und Modi werden vor der Anzeige escaped (Einstellungen,
+  Dashboard, Protokoll, Datenbank, Kosten). Ein präparierter Entity-Name konnte
+  vorher im HA-Fenster Code ausführen.
+- **Long-Lived-Token verlässt die API nicht mehr:** `/api/config` und
+  `/api/rawfile/config` liefern ihn maskiert; die Maske zurückgeschickt behält
+  den gespeicherten Wert.
+- **Schreibende Anfragen nur noch als JSON** (sonst HTTP 415) – Schutz gegen
+  Formular-POSTs von fremden Seiten.
+
+
 ## 4.2.9
 
 ### Added

@@ -19,6 +19,8 @@
   <div id="page">Loading…</div>
   <footer>{{ translations.footer or 'miniEMS v' }}{{ version }} &middot; Home Assistant Add-on</footer>
   <script>
+    // Escape text from HA, the config or the backend before it goes into innerHTML.
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     const P = MiniEMSPages, de = P.de;
     P.loop((d) => {
@@ -44,7 +46,7 @@
         </div>
         ${(s.daily || []).length ? `<p class="section-title">${de ? 'Je Tag' : 'Per day'}</p>
         <table class="db-table"><tr><th>${de ? 'Tag' : 'Day'}</th><th>${de ? 'Ohne Anlage' : 'Without system'}</th><th>${de ? 'Tatsächlich' : 'Actual'}</th><th>${de ? 'Ersparnis' : 'Saving'}</th></tr>
-          ${s.daily.slice().reverse().map((r) => `<tr><td>${r.day}</td><td>${P.eur(r.baseline_eur)}</td><td>${P.eur(r.actual_eur)}</td><td class="${r.saving_eur < 0 ? 'negative' : ''}">${P.eur(r.saving_eur)}</td></tr>`).join('')}</table>` : ''}
+          ${s.daily.slice().reverse().map((r) => `<tr><td>${esc(r.day)}</td><td>${P.eur(r.baseline_eur)}</td><td>${P.eur(r.actual_eur)}</td><td class="${r.saving_eur < 0 ? 'negative' : ''}">${P.eur(r.saving_eur)}</td></tr>`).join('')}</table>` : ''}
       `;
     });
   </script>
