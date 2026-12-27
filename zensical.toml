@@ -72,6 +72,7 @@ nav = [
   ]},
   { "Roadmap" = [
     { "Gesamtplan ab v3.8" = "roadmap/gesamtplan.md" },
+    { "Review v4.3 – offene Punkte" = "roadmap/review-v4.3-offen.md" },
   ]},
   { "User Guide (EN)" = [
     { "Getting Started" = "en/user/index.md" },
