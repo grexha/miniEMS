@@ -8,7 +8,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .control import MiniEMSControlEntity, coordinator_of
+from .control import MiniEMSControlEntity
 
 # key → (control_mode field read, request field written, icon)
 _SWITCHES = {
@@ -22,7 +22,7 @@ _SWITCHES = {
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry,
                             async_add_entities: AddEntitiesCallback) -> None:
-    coordinator = coordinator_of(hass, entry)
+    coordinator = entry.runtime_data
     entities: list[SwitchEntity] = [
         MiniEMSModeSwitch(coordinator, entry, key, read, write, icon)
         for key, (read, write, icon) in _SWITCHES.items()

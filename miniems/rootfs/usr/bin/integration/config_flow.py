@@ -17,6 +17,7 @@ from . import (
     DEFAULT_POLL_INTERVAL,
     DOMAIN,
 )
+from .coordinator import REQUEST_TIMEOUT
 
 _STEP_USER_SCHEMA = vol.Schema(
     {vol.Required(CONF_BASE_URL, default=DEFAULT_BASE_URL): str}
@@ -28,7 +29,7 @@ async def _test_connection(hass, base_url: str) -> bool:
     url = f"{base_url.rstrip('/')}/api/status"
     try:
         async with async_get_clientsession(hass).get(
-            url, timeout=aiohttp.ClientTimeout(total=8)
+            url, timeout=REQUEST_TIMEOUT
         ) as resp:
             return resp.status == 200
     except (aiohttp.ClientError, TimeoutError):

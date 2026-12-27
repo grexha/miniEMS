@@ -55,7 +55,8 @@ class Config:
     battery_min_soc: int = 10
     battery_max_soc: int = 100
     # Authentication
-    long_lived_token: str = ""
+    # secret: never returned by the web API (web_server._SECRET_KEYS)
+    long_lived_token: str = field(default="", metadata={"secret": True})
     # Octopus Energy Entities
     electricity_price_entity: str = "sensor.octopus_energy_electricity_current_rate"
     cheap_rate_threshold_eur: float = 0.10

@@ -34,9 +34,9 @@
   nehmen; ohne Rundlauf-Wert rechnete er mit eigener 0,9. Jetzt nur der Tarif
   von heute und derselbe Rundlauf wie die Entscheidungen
   (`DEFAULT_ROUND_TRIP_ETA` an einer Stelle).
-- **Wochenwerte:** die sechs Vortage werden einmal pro Stunde statt alle 15 s
-  aus der Datenbank gelesen; eine Zeile mit kaputtem Datum bricht den Status
-  nicht mehr ab.
+- **Wochenwerte:** die sechs Vortage summiert jetzt SQLite in einer Abfrage
+  (wie Monat und Jahr) statt alle 15 s alle Zeilen zu laden und in Python zu
+  parsen; eine Zeile mit kaputtem Datum bricht den Status nicht mehr ab.
 - Akku-kWh-Preis nutzt das schon berechnete 24-h-Minimum statt alle Slots neu
   zu parsen.
 

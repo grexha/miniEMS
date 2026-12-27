@@ -202,7 +202,7 @@ class TestUse:
         27.4 ct then cost 39.8 ct and grid charging never paid."""
         ctrl = make_controller(make_config, fake_ws)
         ctrl._optimizer._efficiency = ratio
-        assert ctrl._round_trip_eta() == pytest.approx(0.9)       # _DEFAULT_ETA
+        assert ctrl._round_trip_eta() == pytest.approx(0.9)       # DEFAULT_ROUND_TRIP_ETA
         assert ctrl._discharge_eta() == pytest.approx(0.9 ** 0.5)
 
     def test_sunny_day_ratio_does_not_block_legacy_gate(self, make_config, fake_ws):

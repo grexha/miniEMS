@@ -9,7 +9,6 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -26,10 +25,6 @@ def device_info(entry: ConfigEntry) -> DeviceInfo:
         manufacturer="miniEMS Addon",
         configuration_url=entry.data.get(CONF_BASE_URL),
     )
-
-
-def coordinator_of(hass: HomeAssistant, entry: ConfigEntry) -> MiniEMSCoordinator:
-    return entry.runtime_data
 
 
 class MiniEMSControlEntity(CoordinatorEntity[MiniEMSCoordinator]):

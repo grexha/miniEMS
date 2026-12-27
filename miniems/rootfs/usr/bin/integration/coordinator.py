@@ -19,7 +19,7 @@ DOMAIN = "miniems"
 # Fired on the HA event bus for automations (A10, later C7).
 EVENT_ALERT = "miniems_alert"
 _ISSUE_FAILSAFE = "failsafe_triggered"
-_TIMEOUT = aiohttp.ClientTimeout(connect=5, total=10)
+REQUEST_TIMEOUT = aiohttp.ClientTimeout(connect=5, total=10)
 
 
 class MiniEMSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -87,7 +87,7 @@ class MiniEMSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         from homeassistant.exceptions import HomeAssistantError
 
         try:
-            async with self._session.post(f"{self._base_url}{path}", json=payload, timeout=_TIMEOUT) as resp:
+            async with self._session.post(f"{self._base_url}{path}", json=payload, timeout=REQUEST_TIMEOUT) as resp:
                 data = await resp.json(content_type=None)
                 if resp.status != 200:
                     raise HomeAssistantError(
@@ -133,7 +133,7 @@ class MiniEMSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         Raises UpdateFailed on any error so HA marks all entities unavailable.
         """
         try:
-            async with self._session.get(self._status_url, timeout=_TIMEOUT) as resp:
+            async with self._session.get(self._status_url, timeout=REQUEST_TIMEOUT) as resp:
                 if resp.status != 200:
                     raise UpdateFailed(f"miniEMS API returned HTTP {resp.status}")
                 data: dict[str, Any] = await resp.json()

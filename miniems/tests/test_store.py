@@ -261,3 +261,12 @@ class TestBatteryCapabilityTables:
         await db.upsert_capability_today(yesterday, "low", 200.0, 10)
         await db.rollover_capability_day(yesterday, min_samples=1)
         assert await db.query_capability_history("mid", 14, 1) == []
+
+
+@pytest.mark.asyncio
+async def test_query_range_excludes_the_end_day(db):
+    today = date.today()
+    for d, cost in ((7, 100.0), (6, 1.0), (1, 2.0), (0, 50.0)):
+        await db.upsert_day(today - timedelta(days=d), {"grid_cost_eur": cost})
+    sums = await db.query_range(today - timedelta(days=6), today)
+    assert sums["grid_cost_eur"] == pytest.approx(3.0)

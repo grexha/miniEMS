@@ -7,12 +7,12 @@ from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .control import MiniEMSControlEntity, coordinator_of
+from .control import MiniEMSControlEntity
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry,
                             async_add_entities: AddEntitiesCallback) -> None:
-    async_add_entities([MiniEMSOverrideMinutes(coordinator_of(hass, entry), entry)])
+    async_add_entities([MiniEMSOverrideMinutes(entry.runtime_data, entry)])
 
 
 class MiniEMSOverrideMinutes(MiniEMSControlEntity, NumberEntity):

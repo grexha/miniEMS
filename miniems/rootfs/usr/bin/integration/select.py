@@ -8,7 +8,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .control import MiniEMSControlEntity, coordinator_of
+from .control import MiniEMSControlEntity
 
 _DEVICES = {
     "battery": (["auto", "grid_charge", "hold", "no_grid_charge"], "mdi:battery-clock"),
@@ -18,7 +18,7 @@ _DEVICES = {
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry,
                             async_add_entities: AddEntitiesCallback) -> None:
-    coordinator = coordinator_of(hass, entry)
+    coordinator = entry.runtime_data
     async_add_entities([MiniEMSOverrideSelect(coordinator, entry, device, options, icon)
                         for device, (options, icon) in _DEVICES.items()])
 

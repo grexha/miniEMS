@@ -438,6 +438,12 @@ class EnergyStore:
             return {}
         return await self._aggregate("date LIKE ?", [f"{year}-%"])
 
+    async def query_range(self, since: date, until: date) -> dict[str, float]:
+        """Return summed stats for since <= date < until."""
+        if not self._db:
+            return {}
+        return await self._aggregate("date >= ? AND date < ?", [str(since), str(until)])
+
     async def query_recent_days(self, n: int) -> list[dict[str, Any]]:
         """Return last N days of rows, newest first (for week stats & model)."""
         if not self._db:

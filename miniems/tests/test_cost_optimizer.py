@@ -22,6 +22,10 @@ class FakeStore:
     async def query_recent_days(self, n):
         return self.recent_days
 
+    async def query_range(self, since, until):
+        rows = [r for r in self.recent_days if str(since) <= str(r["date"]) < str(until)]
+        return {k: sum(r.get(k) or 0.0 for r in rows) for k in ("grid_cost_eur", "pv_savings_eur")}
+
     async def query_month(self, year_month):
         return self.month
 
@@ -471,22 +475,18 @@ class TestReviewFixes:
         opt._cfg.avg_discharge_tariff_eur_kwh = 0.40
         opt.set_round_trip(0.8)
         assert opt.today_grid_charge_roi_eur() == pytest.approx(5 * 0.8 * 0.40 - 1.0)
-        opt.set_round_trip(None)                                   # back to the default
-        assert opt.today_grid_charge_roi_eur() == pytest.approx(5 * 0.9 * 0.40 - 1.0)
 
     @pytest.mark.asyncio
-    async def test_week_skips_bad_dates_and_is_cached(self, opt):
+    async def test_week_sums_the_six_days_before_today_in_sql(self, opt):
         today = date.today()
-        calls = []
-        rows = [{"date": (today - timedelta(days=1)).isoformat(), "grid_cost_eur": 8.0},
-                {"date": None, "grid_cost_eur": 99.0},
-                {"date": "kaputt", "grid_cost_eur": 99.0}]
+        seen = []
 
-        async def recent(n):
-            calls.append(n)
-            return rows
-        opt._store.query_recent_days = recent
+        async def query_range(since, until):
+            seen.append((since, until))
+            return {"grid_cost_eur": 8.0, "pv_savings_eur": None}
+        opt._store.query_range = query_range
+        opt._grid_cost_eur[today] = 1.0
         s = await opt.summary_with_db()
-        assert s["week_grid_cost_eur"] == pytest.approx(8.0)
-        await opt.summary_with_db()
-        assert len(calls) == 1                                     # second tick from the cache
+        assert seen == [(today - timedelta(days=6), today)]
+        assert s["week_grid_cost_eur"] == pytest.approx(9.0)
+        assert s["week_pv_savings_eur"] == pytest.approx(0.0)

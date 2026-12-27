@@ -38,9 +38,10 @@ _LOGGER = logging.getLogger(__name__)
 _DIR = Path(__file__).parent
 _TEMPLATES = Jinja2Templates(directory=str(_DIR / "templates"))
 
-# Secrets never leave the add-on through the API. A GET returns the mask;
-# posting the mask back keeps the stored value.
-_SECRET_KEYS = ("long_lived_token",)
+# Secrets (Config fields marked metadata={"secret": True}) never leave the
+# add-on through the API. A GET returns the mask; posting it back keeps the
+# stored value.
+_SECRET_KEYS = tuple(f.name for f in dc_fields(Config) if f.metadata.get("secret"))
 SECRET_MASK = "********"
 
 
@@ -63,6 +64,27 @@ def _keep_secrets(body: dict, existing: dict) -> dict:
             else:
                 body.pop(key, None)
     return body
+
+
+class _JsonWritesOnly:
+    """Every write is JSON. A cross-site form or text/plain POST cannot send
+    this content type without a CORS preflight, which is refused. Plain ASGI:
+    reads pass straight through."""
+
+    _WRITES = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "http" and scope["method"] in self._WRITES:
+            ctype = dict(scope["headers"]).get(b"content-type", b"")
+            if ctype.split(b";")[0].strip().lower() != b"application/json":
+                response = JSONResponse({"error": "Content-Type must be application/json"},
+                                        status_code=415)
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
 
 
 def _read_json_file(path: str) -> dict:
@@ -254,18 +276,8 @@ def create_app(
 ) -> FastAPI:
     """Create FastAPI app; status_store is the shared dict updated by EMS loop."""
     app = FastAPI(title="miniEMS", docs_url=None, redoc_url=None)
+    app.add_middleware(_JsonWritesOnly)
     app.state.supervisor_token = supervisor_token
-
-    @app.middleware("http")
-    async def _require_json_writes(request: Request, call_next):
-        """Every write is JSON. A cross-site form or text/plain POST cannot
-        send this content type without a CORS preflight, which is refused."""
-        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
-            ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
-            if ctype != "application/json":
-                return JSONResponse({"error": "Content-Type must be application/json"},
-                                    status_code=415)
-        return await call_next(request)
 
     async def _restart_addon() -> None:
         """Restart the add-on via the Supervisor shortly after the response left."""
@@ -716,13 +728,7 @@ def create_app(
                          "LIVE" if after["hw_live"] else
                          ("SIMULATION" if after["hw_control"] else "off"))
 
-            existing: dict = {}
-            if os.path.exists(CONFIG_FILE):
-                try:
-                    with open(CONFIG_FILE, encoding="utf-8") as f:
-                        existing = json.load(f)
-                except Exception as exc:
-                    _LOGGER.warning("Failed to read existing config for merge: %s", exc)
+            existing = _read_json_file(CONFIG_FILE)
             existing.update(updates)
             try:
                 # Atomic: a crash mid-write must not leave a broken config.json.
@@ -771,7 +777,7 @@ def create_app(
             body = await request.json()
         except Exception:
             return JSONResponse({"error": "Invalid JSON"}, status_code=400)
-        if isinstance(body, dict):
+        if isinstance(body, dict) and SECRET_MASK in (body.get(k) for k in _SECRET_KEYS):
             body = _keep_secrets(body, _read_json_file(path))
         try:
             with open(path, "w", encoding="utf-8") as f:

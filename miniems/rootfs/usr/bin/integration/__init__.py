@@ -18,7 +18,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
-from .coordinator import MiniEMSCoordinator
+from .coordinator import REQUEST_TIMEOUT, MiniEMSCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -113,7 +113,7 @@ async def _fetch_addon_config(hass: HomeAssistant, base_url: str) -> dict[str, A
     hand afterwards), not a failed dashboard generation."""
     try:
         async with async_get_clientsession(hass).get(
-            f"{base_url.rstrip('/')}/api/config", timeout=aiohttp.ClientTimeout(total=10)
+            f"{base_url.rstrip('/')}/api/config", timeout=REQUEST_TIMEOUT
         ) as resp:
             if resp.status == 200:
                 return await resp.json()

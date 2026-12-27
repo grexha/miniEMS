@@ -18,9 +18,9 @@
   <div id="log-content">Loading…</div>
   <footer>{{ translations.footer or 'miniEMS v' }}{{ version }} &middot; Home Assistant Add-on</footer>
 
+  <script src="static/pages.js"></script>
   <script>
-    // Escape text from HA, the config or the backend before it goes into innerHTML.
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = window.MiniEMSPages.esc;   // text from HA or the backend → innerHTML
     const T = {{ translations | tojson }};
 
     function fmt(v, dec = 1) {

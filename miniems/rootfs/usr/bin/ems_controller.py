@@ -11,7 +11,7 @@ from battery_projection import BatteryContext
 from battery_model import BatteryModel
 from bridge_planner import BridgePlan, PlanSlot, plan_bridge
 from const import (
-    DEFAULT_ROUND_TRIP_ETA as _DEFAULT_ETA,
+    DEFAULT_ROUND_TRIP_ETA,
     DAILY_VALUE_GRACE_SEC,
     ENERGY_PLAN_RECOMPUTE_SEC,
     FORECAST_MAX_AGE_SEC,
@@ -1196,7 +1196,7 @@ class EMSController(PhaseBMixin, PhaseCMixin):
 
         The battery's learned round trip (A7a, battery_learning.py: η_dc × η_dis²
         over the last 14 days, only with enough data and inside
-        ROUND_TRIP_BOUNDS), else _DEFAULT_ETA.
+        ROUND_TRIP_BOUNDS), else DEFAULT_ROUND_TRIP_ETA.
 
         Never the inverter's (production − losses) ÷ production (v4.2.8): the
         Deye's loss counter holds every loss of the day – standby, grid
@@ -1209,7 +1209,7 @@ class EMSController(PhaseBMixin, PhaseCMixin):
         lb = self._learned_battery
         if lb is not None and lb.round_trip:
             return lb.round_trip
-        return _DEFAULT_ETA
+        return DEFAULT_ROUND_TRIP_ETA
 
     def _round_trip_source(self) -> str:
         lb = self._learned_battery
