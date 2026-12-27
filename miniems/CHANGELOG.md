@@ -13,6 +13,9 @@
   den gespeicherten Wert.
 - **Schreibende Anfragen nur noch als JSON** (sonst HTTP 415) – Schutz gegen
   Formular-POSTs von fremden Seiten.
+- **Nur noch Home Assistant erreicht die Weboberfläche und API:** Ingress und
+  HA Core (Integration), alle anderen Adressen – auch andere Add-ons – bekommen
+  HTTP 403.
 
 ### Changed
 

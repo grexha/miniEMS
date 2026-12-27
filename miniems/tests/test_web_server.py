@@ -567,3 +567,36 @@ class TestJsonOnlyWrites:
 
     def test_non_object_body_is_refused(self, client):
         assert client.post("/api/config", json=[1, 2]).status_code == 400
+
+
+class TestAllowedClients:
+    """Only the Supervisor (ingress) and HA Core reach the web server."""
+
+    @pytest.fixture
+    def from_ip(self, monkeypatch):
+        # take back the test client's exemption (conftest.py)
+        monkeypatch.setattr(web_server, "ALLOWED_CLIENTS",
+                            web_server.ALLOWED_CLIENTS - {"testclient"})
+        app = create_app({"mode": "Idle"}, Config(), supervisor_token="t", store=None)
+        return lambda ip: TestClient(app, client=(ip, 50000))
+
+    @pytest.mark.parametrize("ip", ["172.30.32.2", "172.30.32.1", "127.0.0.1"])
+    def test_ingress_and_core_get_in(self, from_ip, ip):
+        assert from_ip(ip).get("/api/status").status_code == 200
+
+    @pytest.mark.parametrize("ip", ["172.30.33.5", "172.30.32.3", "192.168.1.20", "testclient"])
+    def test_everyone_else_is_refused(self, from_ip, ip):
+        c = from_ip(ip)
+        assert c.get("/api/status").status_code == 403
+        assert c.get("/static/style.css").status_code == 403
+        assert c.post("/api/config", json={"battery_min_soc": 20}).status_code == 403
+
+    def test_forwarded_header_does_not_help(self, from_ip):
+        r = from_ip("172.30.33.5").get("/api/status", headers={"X-Forwarded-For": "172.30.32.2"})
+        assert r.status_code == 403
+
+    def test_refusal_is_logged_once_per_address(self, from_ip, caplog):
+        c = from_ip("172.30.33.5")
+        c.get("/api/status")
+        c.get("/api/status")
+        assert sum("172.30.33.5" in r.getMessage() for r in caplog.records) == 1

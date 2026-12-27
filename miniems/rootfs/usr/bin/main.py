@@ -192,6 +192,9 @@ async def main() -> None:
         port=8080,
         log_level="warning",
         access_log=False,
+        # The client address decides who gets in (web_server.ALLOWED_CLIENTS),
+        # so it must never come from an X-Forwarded-For header.
+        proxy_headers=False,
     )
     uvi_server = uvicorn.Server(uvi_config)
 

@@ -66,6 +66,35 @@ def _keep_secrets(body: dict, existing: dict) -> dict:
     return body
 
 
+# Who may talk to the web server: the Supervisor (ingress proxy), Home Assistant
+# Core – it runs on the host network, so the integration arrives from the
+# gateway of the internal add-on network – and this container itself. The
+# addresses are fixed by the Supervisor. Every other add-on gets a 403.
+ALLOWED_CLIENTS = frozenset({"172.30.32.2", "172.30.32.1", "127.0.0.1"})
+
+
+class _AllowedClientsOnly:
+    """Refuse requests from any address outside ALLOWED_CLIENTS."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+        self._refused: set[str] = set()
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "lifespan":
+            await self.app(scope, receive, send)
+            return
+        host = (scope.get("client") or ("unknown", 0))[0]
+        if host in ALLOWED_CLIENTS:
+            await self.app(scope, receive, send)
+            return
+        if host not in self._refused:   # once per address, not on every poll
+            self._refused.add(host)
+            _LOGGER.warning("Web request from %s refused – only Home Assistant "
+                            "may access miniEMS", host)
+        await JSONResponse({"error": "Forbidden"}, status_code=403)(scope, receive, send)
+
+
 class _JsonWritesOnly:
     """Every write is JSON. A cross-site form or text/plain POST cannot send
     this content type without a CORS preflight, which is refused. Plain ASGI:
@@ -277,6 +306,7 @@ def create_app(
     """Create FastAPI app; status_store is the shared dict updated by EMS loop."""
     app = FastAPI(title="miniEMS", docs_url=None, redoc_url=None)
     app.add_middleware(_JsonWritesOnly)
+    app.add_middleware(_AllowedClientsOnly)   # added last = runs first
     app.state.supervisor_token = supervisor_token
 
     async def _restart_addon() -> None:

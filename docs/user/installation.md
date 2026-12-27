@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-10-31
+revision_date: 2026-12-27
 ---
 
 # Installation
@@ -59,7 +59,7 @@ Ein **vollständiger HA-Neustart** ist erforderlich, um die neue benutzerdefinie
    | Setup | URL |
    |---|---|
    | Standard (gleicher Host) | `http://homeassistant:8080` |
-   | Benutzerdefiniert / extern | `http://<deine-ha-ip>:8080` |
+   | Hostname des Add-ons (Add-on-Seite → *Hostname*) | z. B. `http://local-miniems:8080` |
 
 4. Klicke auf **Senden**. Die Integration testet die Verbindung zu `/api/status`. Bei Erfolg werden das **miniEMS**-Gerät und alle 28 Sensoren sofort erstellt.
 

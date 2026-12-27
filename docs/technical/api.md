@@ -10,6 +10,11 @@ und dem HA-Ingress-Proxy genutzt und nicht als öffentliche API bereitgestellt.
 
 Sicherheit (seit v4.3.0):
 
+- Nur der Supervisor (Ingress, `172.30.32.2`), HA Core mit der Integration
+  (`172.30.32.1`) und der Container selbst (`127.0.0.1`) bekommen Antwort, alle
+  anderen – auch andere Add-ons – **403**. Die erste Ablehnung je Adresse steht
+  im Add-on-Log. Add-ons im Host-Netz teilen sich die Adresse mit HA Core und
+  lassen sich so nicht unterscheiden.
 - Jede schreibende Anfrage (POST) muss `Content-Type: application/json` senden,
   sonst antwortet die API mit **415**. Ein Formular oder `text/plain` von einer
   fremden Seite kann diesen Typ nicht ohne CORS-Preflight setzen.

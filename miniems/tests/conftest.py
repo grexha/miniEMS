@@ -11,7 +11,15 @@ from typing import Any
 
 import pytest
 
+import web_server
 from config_loader import Config
+
+
+@pytest.fixture(autouse=True)
+def _allow_test_client(monkeypatch):
+    """FastAPI's TestClient connects as "testclient", not as HA."""
+    monkeypatch.setattr(web_server, "ALLOWED_CLIENTS",
+                        web_server.ALLOWED_CLIENTS | {"testclient"})
 
 
 @pytest.fixture
