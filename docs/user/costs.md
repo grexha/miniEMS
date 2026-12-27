@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-08-15
+revision_date: 2026-12-27
 ---
 
 # Kosten & Einsparungen
@@ -314,7 +314,10 @@ ROI              = Einsparung − Netzladekosten
 
 `η_Rundlauf` ist seit v4.2.8 der gelernte Rundlauf-Wirkungsgrad des Akkus (Netz → Akku →
 Haus), 90 %, solange noch nichts gelernt ist – nicht mehr das Deye-Verhältnis oben.
-`Netzladekosten` ist die leistungsbasierte Summe aus „Netzladung heute“.
+`Netzladekosten` sind seit v4.3.0 die Kosten zur selben Energiemenge
+(`today_grid_charge_cost_bilanz_eur`, siehe oben).
+
+**Keine Anzeige bei unvollständigen Kosten (seit v4.3.0):** Der Wechselrichter zählt den ganzen Tag, miniEMS nur, solange das Add-on läuft. Fehlen miniEMS mehr als 0,5 kWh und mehr als 20 % des heutigen Netzbezugs, sind die Ladekosten unvollständig. ROI und bilanzbasierte Ladekosten sind dann bis Mitternacht „nicht verfügbar“, statt einen zu hohen Gewinn zu zeigen.
 
 `avg_discharge_tariff_eur_kwh` ist der Tarif, den die geladene Energie sonst beim
 Entladen (typischerweise abends/nachts zum Hochtarif) *vermieden* hat. Ist er in den

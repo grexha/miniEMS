@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-08-19
+revision_date: 2026-12-27
 ---
 
 # Berechnungen
@@ -486,8 +486,10 @@ Gewinn_Netzladen = (Energie_Netzladen × η × Ø_Tarif_Entladung) − Kosten_Ne
 ```
 usable_kwh = today_grid_charge_kwh_bilanz × η
 saving_eur = usable_kwh × avg_discharge_tariff_eur_kwh
-roi_eur    = saving_eur − today_grid_charge_cost_eur
+roi_eur    = saving_eur − today_grid_charge_cost_bilanz_eur
 ```
+
+**Keine Anzeige bei unvollständigen Kosten (seit v4.3.0):** Der Wechselrichter zählt den ganzen Tag, miniEMS nur, solange das Add-on läuft. Fehlen miniEMS mehr als 0,5 kWh und mehr als 20 % des heutigen Netzbezugs, sind die Ladekosten unvollständig. ROI und bilanzbasierte Ladekosten sind dann bis Mitternacht „nicht verfügbar“, statt einen zu hohen Gewinn zu zeigen. Prüfung: `CostOptimizer._uncounted_import()`.
 
 Nur berechnet, wenn `today_grid_charge_kwh_bilanz > 0`, `η > 0` **und** `avg_discharge_tariff_eur_kwh > 0` konfiguriert ist (Standard `0.0` = deaktiviert). `avg_discharge_tariff_eur_kwh` ist der angenommene Bezugspreis, den die entladene Energie sonst gekostet hätte — vergleicht also die Kosten der Netzladung mit dem Wert der damit später verdrängten (sonst teureren) Netzentnahme.
 

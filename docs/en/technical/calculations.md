@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-08-19
+revision_date: 2026-12-27
 ---
 
 # Calculations
@@ -468,8 +468,10 @@ grid_charge_profit = (grid_charge_energy × η × avg_discharge_tariff) − grid
 ```
 usable_kwh = today_grid_charge_kwh_bilanz × η
 saving_eur = usable_kwh × avg_discharge_tariff_eur_kwh
-roi_eur    = saving_eur − today_grid_charge_cost_eur
+roi_eur    = saving_eur − today_grid_charge_cost_bilanz_eur
 ```
+
+**Hidden while the cost is incomplete (since v4.3.0):** the inverter counts the whole day, miniEMS only while the add-on runs. If miniEMS misses more than 0.5 kWh and more than 20 % of today's grid import, the charging cost is incomplete. ROI and balance-based charging cost are then "unavailable" until midnight instead of showing too high a profit. Check: `CostOptimizer._uncounted_import()`.
 
 Only computed when `today_grid_charge_kwh_bilanz > 0`, `η > 0`, **and** `avg_discharge_tariff_eur_kwh > 0` is configured (default `0.0` = disabled). `avg_discharge_tariff_eur_kwh` is the assumed price the discharged energy would otherwise have cost — comparing the cost of grid charging against the value of the later, otherwise more expensive, grid draw it displaces.
 

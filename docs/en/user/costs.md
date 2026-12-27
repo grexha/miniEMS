@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-08-15
+revision_date: 2026-12-27
 ---
 
 # Costs & Savings
@@ -256,8 +256,10 @@ charging **paid off financially** today:
 ```
 usable_energy = grid_charge_kWh_bilanz × η
 savings       = usable_energy × avg_discharge_tariff_eur_kwh
-roi           = savings − grid_charge_cost_today
+roi           = savings − today_grid_charge_cost_bilanz_eur
 ```
+
+**Hidden while the cost is incomplete (since v4.3.0):** the inverter counts the whole day, miniEMS only while the add-on runs. If miniEMS misses more than 0.5 kWh and more than 20 % of today's grid import, the charging cost is incomplete. ROI and balance-based charging cost are then "unavailable" until midnight instead of showing too high a profit.
 
 `avg_discharge_tariff_eur_kwh` is the tariff the charged energy avoided when discharged
 (typically evening/night at the high tier) — configurable in Settings, default `0.0` =

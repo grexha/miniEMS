@@ -76,3 +76,37 @@ async def test_reconfigure_changes_url(hass, aioclient_mock):
     assert entry.data["base_url"] == new
     assert entry.options["poll_interval"] == 60
     assert entry.state.value == "loaded"
+
+
+def _descriptions():
+    from custom_components.miniems import sensor
+    for value in vars(sensor).values():
+        for d in value if isinstance(value, tuple) else (value,):
+            if isinstance(d, sensor.MiniEMSSensorDescription):
+                yield d
+
+
+def test_state_classes_match_device_classes():
+    from homeassistant.components.sensor.const import DEVICE_CLASS_STATE_CLASSES
+    found = list(_descriptions())
+    assert len(found) > 40
+    wrong = [d.key for d in found if d.device_class and d.state_class
+             and d.state_class not in DEVICE_CLASS_STATE_CLASSES.get(d.device_class, {d.state_class})]
+    assert wrong == []
+
+
+async def test_daily_cost_resets_at_local_midnight(hass, aioclient_mock, caplog):
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    # 23:30 UTC = 00:30 the next day in Berlin
+    aioclient_mock.get(f"{URL}/api/status", json={
+        "last_updated": "2026-12-27T23:30:00+00:00", "today_grid_cost_eur": 1.5,
+        "week_grid_cost_eur": 9.0, "battery_capacity_kwh": 27.0})
+    entry = MockConfigEntry(domain="miniems", data={"base_url": URL}, unique_id="miniems")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    today = hass.states.get("sensor.miniems_today_grid_cost_eur")
+    assert (today.state, today.attributes["state_class"]) == ("1.5", "total")
+    assert today.attributes["last_reset"] == "2026-12-28T00:00:00+01:00"
+    assert "last_reset" not in hass.states.get("sensor.miniems_week_grid_cost_eur").attributes
+    assert "is using state class" not in caplog.text

@@ -63,7 +63,7 @@ useable        = (soc − min_soc)  / 100 × capacity_kwh
 
 ## Heutige Energie
 
-Akkumuliert ab Mitternacht; tägliches Rücksetzen. `state_class: total_increasing`.
+Akkumuliert ab Mitternacht; tägliches Rücksetzen. `state_class: total_increasing`; Tageskosten in € seit v4.3.0 `total` mit `last_reset` um Mitternacht.
 
 | Entität | Einheit | Beschreibung |
 |---|---|---|
@@ -247,7 +247,7 @@ Gewinn = (Netzladen kWh × Rundlauf-Wirkungsgrad des Akkus × Ø Entladetarif) �
 
 - **Positiver Wert** → Das Netzladen hat sich heute finanziell gelohnt ✅
 - **Negativer Wert** → Das Netzladen war teurer als der Nutzen ❌
-- **Keine Anzeige** → keine Netzladung heute oder noch keine Entlade-Historie (ohne eingetragenen `avg_discharge_tariff_eur_kwh` nimmt miniEMS seit v4.2.9 den abgeleiteten Entladetarif)
+- **Keine Anzeige** → keine Netzladung heute oder noch keine Entlade-Historie (ohne eingetragenen `avg_discharge_tariff_eur_kwh` nimmt miniEMS seit v4.2.9 den abgeleiteten Entladetarif) – oder das Add-on lief heute beim Laden nicht, siehe [Kosten](costs.md#roi-der-netzladestrategie)
 
 > **Optional:** `avg_discharge_tariff_eur_kwh` überschreibt den abgeleiteten Wert mit dem durchschnittlichen
 > Tarif gesetzt werden, zu dem der Speicher entladen wird (z.B. 0,394366 für reinen Abend-Hochtarif
