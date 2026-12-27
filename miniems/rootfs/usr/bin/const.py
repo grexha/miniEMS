@@ -36,6 +36,10 @@ SUPERVISOR_RESTART_URL = "http://supervisor/addons/self/restart"
 # for the per-tick state poll – that stays ha_state_client.py's REST job.
 HA_WEBSOCKET_URL = "ws://hassio/homeassistant/websocket"
 
+# Battery round trip grid → battery → house assumed until A7a has learned one
+# (ems_controller._round_trip_eta, cost_optimizer ROI).
+DEFAULT_ROUND_TRIP_ETA = 0.9
+
 # ── Polling / timing (seconds) ────────────────────────────────────────────────
 HA_POLL_INTERVAL_SEC  = 15   # how often ha_state_client refreshes HA states
 HA_RETRY_INTERVAL_SEC = 10   # retry delay after a failed poll / 401

@@ -52,6 +52,7 @@ class PhaseCMixin:
         self._timeline_slots: list[dict] = []
         self._plan_inputs: dict = {}
         self._peak_price: float | None = None
+        self._cheapest_price: float | None = None
         self._override_was_active = False
 
     @property
@@ -137,6 +138,7 @@ class PhaseCMixin:
         rates = [s.rate_eur_kwh for s in (slots or [])
                  if s.rate_eur_kwh is not None and s.start < now + timedelta(hours=24)]
         self._peak_price = max(rates) if rates else None
+        self._cheapest_price = round(min(rates), 5) if rates else None
         price_until = None
         curve = self._price_curve()
         if curve is not None:
@@ -252,7 +254,7 @@ class PhaseCMixin:
                   "plan_inputs": self._plan_inputs}
         out: dict[str, Any] = {
             "peak_price_eur": self._peak_price,
-            **self._battery_kwh_price(now),
+            **self._battery_kwh_price(),
             "battery_min_soc": cfg.battery_min_soc,
             "timeline_slots": self._timeline_slots,
             "plan_inputs": self._plan_inputs,
@@ -267,19 +269,11 @@ class PhaseCMixin:
         out["alerts"] = self._alerts(result)
         return out
 
-    def _battery_kwh_price(self, now: datetime) -> dict[str, Any]:
+    def _battery_kwh_price(self) -> dict[str, Any]:
         """v4.2.9: what a kWh from the battery costs when bought at the cheapest
         price of the next 24 h – that price ÷ the round trip in use."""
         eta = self._round_trip_eta()
-        rates = []
-        for s in self._timeline_slots:
-            try:
-                start = datetime.fromisoformat(s["start"])
-            except (KeyError, ValueError):
-                continue
-            if s.get("price_eur_kwh") is not None and start < now + timedelta(hours=24):
-                rates.append(s["price_eur_kwh"])
-        cheapest = min(rates) if rates else None
+        cheapest = self._cheapest_price
         return {
             "round_trip_eta": round(eta, 3),
             "cheapest_price_24h_eur": cheapest,

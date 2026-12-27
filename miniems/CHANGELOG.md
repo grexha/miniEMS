@@ -24,6 +24,22 @@
 - **CI:** neuer Workflow „Tests“ (Add-on-Tests und Integrationstests gegen
   echtes HA, `tests_ha/`); alle GitHub Actions auf Commit-SHAs gepinnt.
 
+### Fixed
+
+- **Ø bezahlter Preis heute** teilte die ab dem Neustart gezählten Kosten
+  durch den ganzen Tagesbezug des Wechselrichters – nach einem Neustart zu
+  niedrig, kurz nach Mitternacht fast 0. Jetzt: Kosten ÷ Netzbezug aus
+  denselben Ticks (neue Spalte `grid_import_kwh_ticks`, übersteht Neustarts).
+- **ROI der Netzladung** konnte nach Mitternacht den Entladetarif vom Vortag
+  nehmen; ohne Rundlauf-Wert rechnete er mit eigener 0,9. Jetzt nur der Tarif
+  von heute und derselbe Rundlauf wie die Entscheidungen
+  (`DEFAULT_ROUND_TRIP_ETA` an einer Stelle).
+- **Wochenwerte:** die sechs Vortage werden einmal pro Stunde statt alle 15 s
+  aus der Datenbank gelesen; eine Zeile mit kaputtem Datum bricht den Status
+  nicht mehr ab.
+- Akku-kWh-Preis nutzt das schon berechnete 24-h-Minimum statt alle Slots neu
+  zu parsen.
+
 ### Removed
 
 - `mqtt_publisher.py` und `ha_sensor_publisher.py` (rund 770 Zeilen) – nie

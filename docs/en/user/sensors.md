@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-08-19
+revision_date: 2026-12-27
 ---
 
 # Home Assistant Sensors
@@ -125,7 +125,7 @@ database on restart.
 | Entity | Unit | Description |
 |---|---|---|
 | `sensor.miniems_electricity_price` | €/kWh | Current electricity price from `electricity_price_entity` (spot prices incl. surcharges). Attributes: `price_tier`, `peak_price_24h_eur`, `cheapest_price_24h_eur` |
-| `sensor.miniems_today_avg_paid_price` | €/kWh | Average price actually paid today = `today_grid_cost_eur` ÷ grid import today (from 0.1 kWh) |
+| `sensor.miniems_today_avg_paid_price` | €/kWh | Average price actually paid today = `today_grid_cost_eur` ÷ the grid import counted in the same ticks (from 0.1 kWh). Not the inverter's daily total, which also holds energy bought while miniEMS was not running, with no cost counted. Empty on the day of the update to v4.3.0 |
 | `sensor.miniems_battery_kwh_price` | €/kWh | What a kWh from the battery costs when bought at the cheapest price of the next 24 h: that price ÷ the battery round trip (learned, else 90 %). Grid charging pays when it is below the later price. Attributes: `cheapest_price_24h_eur`, `round_trip_eta` |
 
 ---

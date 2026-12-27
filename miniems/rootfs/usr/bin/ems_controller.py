@@ -11,6 +11,7 @@ from battery_projection import BatteryContext
 from battery_model import BatteryModel
 from bridge_planner import BridgePlan, PlanSlot, plan_bridge
 from const import (
+    DEFAULT_ROUND_TRIP_ETA as _DEFAULT_ETA,
     DAILY_VALUE_GRACE_SEC,
     ENERGY_PLAN_RECOMPUTE_SEC,
     FORECAST_MAX_AGE_SEC,
@@ -57,9 +58,6 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-# Round-trip efficiency assumed by the bridging planner until the optimizer
-# has measured one (fresh install).
-_DEFAULT_ETA = 0.9
 # Nowcasting: how far the measured/forecast PV ratio of the current slot is
 # carried forward, and how far it may scale the forecast.
 _NOWCAST_HORIZON_H = 2.0
@@ -271,8 +269,7 @@ class EMSController(PhaseBMixin, PhaseCMixin):
         # replaces the flat hot-water share in the bridge plan below.
         await self._update_maintenance(now, bat_soc)
         await self._update_learning(now)
-        if hasattr(self._optimizer, "set_round_trip"):
-            self._optimizer.set_round_trip(self._round_trip_eta())
+        self._optimizer.set_round_trip(self._round_trip_eta())
         # A5 (3): negative price with a full battery – store heat instead.
         unpaid_full = self._update_negative_price_actuators(price, bat_soc)
         if self._hot_water is not None and cfg.negative_price_enabled:
@@ -1900,7 +1897,7 @@ class EMSController(PhaseBMixin, PhaseCMixin):
                        if ep is not None and self._cfg.battery_control_enabled else ())
             battery = BatteryContext(
                 stored_kwh=bat_kwh_use, free_kwh=bat_kwh_free,
-                eta=eta or _DEFAULT_ETA,
+                eta=eta,
                 grid_charging=self._cfg.battery_control_enabled,
                 grid_charge_windows=windows,
             )

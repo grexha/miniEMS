@@ -24,6 +24,10 @@ class FakeOptimizer:
         self.startup_warnings: list[str] = []
         self.recorded_ticks: list[dict] = []
         self.flushed = 0
+        self.round_trip = None
+
+    def set_round_trip(self, eta):
+        self.round_trip = eta
 
     def is_cheap_rate(self, price):
         return price is not None and price < 0.10

@@ -429,3 +429,64 @@ class TestFixesV429:
 
     def test_no_avg_price_without_import(self, opt):
         assert opt.summary()["today_avg_paid_price_eur_kwh"] is None
+
+
+class TestReviewFixes:
+    """v4.3.0: consistent average price, fresh ROI tariff, one round trip, week cache."""
+
+    def test_avg_paid_price_ignores_the_inverter_daily_total(self, opt):
+        # the inverter counted 10 kWh today (part of it while the add-on was down),
+        # but the cost only knows the 2 kWh seen in ticks
+        opt.record_tick(grid_power_w=2000, pv_power_w=0, load_power_w=2000, battery_power_w=0,
+                        price_eur_kwh=0.30, interval_sec=3600, grid_import_kwh_ha=10.0)
+        assert opt.today_grid_import_kwh() == pytest.approx(10.0)
+        assert opt.summary()["today_avg_paid_price_eur_kwh"] == pytest.approx(0.30)
+
+    @pytest.mark.asyncio
+    async def test_avg_paid_price_survives_a_restart(self, opt):
+        opt._store.days[str(date.today())] = {"grid_cost_eur": 0.60, "grid_import_kwh_ticks": 2.0}
+        await opt.restore_today()
+        assert opt.today_avg_paid_price_eur_kwh() == pytest.approx(0.30)
+
+    @pytest.mark.asyncio
+    async def test_no_avg_paid_price_on_the_upgrade_day(self, opt):
+        opt._store.days[str(date.today())] = {"grid_cost_eur": 0.60, "grid_import_kwh": 2.0}
+        await opt.restore_today()
+        opt.record_tick(grid_power_w=2000, pv_power_w=0, load_power_w=2000, battery_power_w=0,
+                        price_eur_kwh=0.30, interval_sec=3600)
+        assert opt.today_avg_paid_price_eur_kwh() is None
+
+    def test_roi_ignores_yesterdays_derived_tariff(self, opt):
+        today = date.today()
+        opt._grid_charge_kwh_bilanz[today] = 5.0
+        opt._grid_charge_cost_eur[today] = 1.0
+        opt._cfg.avg_discharge_tariff_eur_kwh = 0.0
+        opt._discharge_tariff_cache = (today - timedelta(days=1), 0.36)
+        assert opt.today_grid_charge_roi_eur() is None
+
+    def test_roi_uses_the_round_trip_in_use(self, opt):
+        today = date.today()
+        opt._grid_charge_kwh_bilanz[today] = 5.0
+        opt._grid_charge_cost_eur[today] = 1.0
+        opt._cfg.avg_discharge_tariff_eur_kwh = 0.40
+        opt.set_round_trip(0.8)
+        assert opt.today_grid_charge_roi_eur() == pytest.approx(5 * 0.8 * 0.40 - 1.0)
+        opt.set_round_trip(None)                                   # back to the default
+        assert opt.today_grid_charge_roi_eur() == pytest.approx(5 * 0.9 * 0.40 - 1.0)
+
+    @pytest.mark.asyncio
+    async def test_week_skips_bad_dates_and_is_cached(self, opt):
+        today = date.today()
+        calls = []
+        rows = [{"date": (today - timedelta(days=1)).isoformat(), "grid_cost_eur": 8.0},
+                {"date": None, "grid_cost_eur": 99.0},
+                {"date": "kaputt", "grid_cost_eur": 99.0}]
+
+        async def recent(n):
+            calls.append(n)
+            return rows
+        opt._store.query_recent_days = recent
+        s = await opt.summary_with_db()
+        assert s["week_grid_cost_eur"] == pytest.approx(8.0)
+        await opt.summary_with_db()
+        assert len(calls) == 1                                     # second tick from the cache

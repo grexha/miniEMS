@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-10-29
+revision_date: 2026-12-27
 ---
 
 # Home-Assistant-Sensoren
@@ -127,7 +127,7 @@ Datenbank wiederhergestellt.
 | Entität | Einheit | Beschreibung |
 |---|---|---|
 | `sensor.miniems_electricity_price` | €/kWh | Aktueller Strompreis aus `electricity_price_entity` (bei Börsenpreisen mit Aufschlägen). Attribute: `price_tier`, `peak_price_24h_eur`, `cheapest_price_24h_eur` |
-| `sensor.miniems_today_avg_paid_price` | €/kWh | Heute tatsächlich bezahlter Ø-Preis = `today_grid_cost_eur` ÷ Netzbezug heute (ab 0,1 kWh). Mit Netzladung liegt er nahe am Niedrigtarif |
+| `sensor.miniems_today_avg_paid_price` | €/kWh | Heute tatsächlich bezahlter Ø-Preis = `today_grid_cost_eur` ÷ der in denselben Ticks gezählte Netzbezug (ab 0,1 kWh). Nicht der Tageszähler des Wechselrichters: der enthält auch Strom, der bezogen wurde, während miniEMS nicht lief, und für den keine Kosten gezählt sind. Am Tag des Updates auf v4.3.0 leer. Mit Netzladung liegt er nahe am Niedrigtarif |
 | `sensor.miniems_battery_kwh_price` | €/kWh | Was eine kWh aus dem Akku kostet, wenn sie zum günstigsten Preis der nächsten 24 h gekauft wird: dieser Preis ÷ Rundlauf-Wirkungsgrad des Akkus (gelernt, sonst 90 %). Netzladen lohnt, wenn dieser Wert unter dem späteren Preis liegt. Attribute: `cheapest_price_24h_eur`, `round_trip_eta` |
 
 ---

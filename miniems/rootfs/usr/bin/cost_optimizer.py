@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import date, datetime, timezone
 from typing import TYPE_CHECKING, Any
 
+from const import DEFAULT_ROUND_TRIP_ETA
 from sensor_validator import SensorValidator, balanced
 
 if TYPE_CHECKING:
@@ -52,6 +53,16 @@ class CostOptimizer:
         self._anchor_drops: dict[str, int] = {}
         # (day, value) memo for the history-derived discharge tariff
         self._discharge_tariff_cache: tuple[date, float | None] | None = None
+        # Battery round trip the EMS decides with (set_round_trip, every tick).
+        self._round_trip: float = DEFAULT_ROUND_TRIP_ETA
+        # Grid import counted in the same ticks as the grid cost – the divisor
+        # of the average paid price. The inverter's daily total also holds
+        # energy bought while the add-on was down, which has no cost here.
+        self._grid_import_kwh_ticks: dict[date, float] = defaultdict(float)
+        # Day whose restored row predates that counter: no average that day.
+        self._import_ticks_unknown: date | None = None
+        # ((day, hour), Σ grid cost, Σ PV savings) of the six days before today.
+        self._week_past_cache: tuple[tuple[date, int], float, float] | None = None
         # Discharge-weighted price accumulators: Σ(kWh) and Σ(kWh × price)
         self._discharge_kwh_ticks: dict[date, float] = defaultdict(float)
         self._discharge_value_eur: dict[date, float] = defaultdict(float)
@@ -117,6 +128,11 @@ class CostOptimizer:
         self._kwh_low_rate[today]        = row.get("kwh_low_rate", 0.0)
         self._discharge_kwh_ticks[today] = row.get("discharge_kwh_ticks", 0.0) or 0.0
         self._discharge_value_eur[today] = row.get("discharge_value_eur", 0.0) or 0.0
+        ticks = row.get("grid_import_kwh_ticks")
+        if ticks is not None:
+            self._grid_import_kwh_ticks[today] = ticks
+        elif (row.get("grid_cost_eur") or 0.0) > 0.0:
+            self._import_ticks_unknown = today
         # A7a: battery sums – without them a restart overwrote the day's values
         # with the smaller ones counted since (v4.2.3).
         for attr, col in (("_bat_in", "bat_in_kwh"), ("_bat_out", "bat_out_kwh"),
@@ -343,6 +359,7 @@ class CostOptimizer:
             kwh_imported = (grid_w / 1000) * hours
             if grid_import_kwh_ha is None:
                 self._grid_import_kwh[now] += kwh_imported
+            self._grid_import_kwh_ticks[now] += kwh_imported
             self._grid_cost_eur[now] += kwh_imported * price_eur_kwh
         if grid_import_kwh_ha is not None:
             self._grid_import_kwh[now] = grid_import_kwh_ha
@@ -483,6 +500,7 @@ class CostOptimizer:
             "kwh_low_rate":         round(self._kwh_low_rate[today], 6),
             "discharge_kwh_ticks":  round(self._discharge_kwh_ticks[today], 6),
             "discharge_value_eur":  round(self._discharge_value_eur[today], 6),
+            "grid_import_kwh_ticks": round(self._grid_import_kwh_ticks[today], 6),
             "last_flush_ts":        datetime.now(timezone.utc).isoformat(),
         }
         bilanz = self._grid_charge_kwh_bilanz.get(today)
@@ -553,14 +571,6 @@ class CostOptimizer:
     def today_feed_in_revenue_eur(self) -> float:
         return self._feed_in_revenue_eur.get(date.today(), 0.0)
 
-    def week_grid_cost_eur(self) -> float:
-        today = date.today()
-        return sum(v for d, v in self._grid_cost_eur.items() if (today - d).days < 7)
-
-    def week_pv_saved_eur(self) -> float:
-        today = date.today()
-        return sum(v for d, v in self._pv_saved_eur.items() if (today - d).days < 7)
-
     def today_grid_charge_kwh_bilanz(self) -> float | None:
         return self._grid_charge_kwh_bilanz.get(date.today())
 
@@ -575,7 +585,17 @@ class CostOptimizer:
 
     def set_round_trip(self, eta: float | None) -> None:
         """The battery round trip the EMS decides with (learned or default)."""
-        self._round_trip = eta
+        self._round_trip = eta or DEFAULT_ROUND_TRIP_ETA
+
+    def today_avg_paid_price_eur_kwh(self) -> float | None:
+        """What a bought kWh really cost today: grid cost ÷ the import counted
+        in the same ticks. None below 0.1 kWh, and on the day of an upgrade
+        whose restored cost has no matching import count."""
+        today = date.today()
+        if self._import_ticks_unknown == today:
+            return None
+        kwh = self._grid_import_kwh_ticks.get(today, 0.0)
+        return round(self._grid_cost_eur.get(today, 0.0) / kwh, 5) if kwh >= 0.1 else None
 
     async def avg_discharge_tariff_eur_kwh(self, days: int = 7) -> float | None:
         """What a stored kWh is worth when it is later discharged.
@@ -646,14 +666,14 @@ class CostOptimizer:
 
         Gewinn_Netzladen = (Energie_Netzladen × η × Ø_Tarif_Entladung) - Kosten_Netzladen
 
-        Returns None when required inputs are unavailable.
-        Requires cfg.avg_discharge_tariff_eur_kwh > 0 in config.
+        Returns None when required inputs are unavailable: no grid charging
+        today, or no discharge tariff (configured or derived today).
         """
         bilanz = self.today_grid_charge_kwh_bilanz()
         if bilanz is None or bilanz <= 0:
             return None
         # v4.2.8: the battery round trip, not the inverter's loss ratio.
-        eta = getattr(self, "_round_trip", None) or 0.9
+        eta = self._round_trip
         # Configured value, else the one derived from the discharge history
         # (avg_discharge_tariff_eur_kwh(), refreshed by the EMS every tick and
         # cached per day). Before v4.2.9 the sensor stayed empty unless the
@@ -661,7 +681,8 @@ class CostOptimizer:
         avg_discharge_tariff = self._cfg.avg_discharge_tariff_eur_kwh
         if avg_discharge_tariff <= 0:
             cached = self._discharge_tariff_cache
-            avg_discharge_tariff = cached[1] if cached is not None and cached[1] else 0.0
+            fresh = cached is not None and cached[0] == date.today()
+            avg_discharge_tariff = cached[1] if fresh and cached[1] else 0.0
         if avg_discharge_tariff <= 0:
             return None
 
@@ -756,11 +777,7 @@ class CostOptimizer:
             "today_feed_in_revenue_eur":    round(self.today_feed_in_revenue_eur(), 6),
             "today_cost_without_grid_charge": round(max(0.0, grid_cost - gc_cost), 6),
             # v4.2.9: what a bought kWh really cost today (grid cost ÷ import).
-            "today_avg_paid_price_eur_kwh": (
-                round(grid_cost / self.today_grid_import_kwh(), 5)
-                if self.today_grid_import_kwh() >= 0.1 else None),
-            "week_grid_cost_eur":           round(self.week_grid_cost_eur(), 6),
-            "week_pv_savings_eur":          round(self.week_pv_saved_eur(), 6),
+            "today_avg_paid_price_eur_kwh": self.today_avg_paid_price_eur_kwh(),
             "today_kwh_high_rate":          round(self._kwh_high_rate.get(today, 0.0), 3),
             "today_kwh_medium_rate":        round(self._kwh_medium_rate.get(today, 0.0), 3),
             "today_kwh_low_rate":           round(self._kwh_low_rate.get(today, 0.0), 3),
@@ -784,6 +801,29 @@ class CostOptimizer:
             result["today_base_price_eur"] = round(base, 6)
         return result
 
+    async def _week_past_sums(self, today: date) -> tuple[float, float]:
+        """Σ grid cost and Σ PV savings of the six days before today.
+
+        Past days hardly change, so this is read once an hour, not on every
+        tick (the hourly refresh also picks up yesterday's last flush).
+        A row with an unreadable date is skipped instead of failing the status.
+        """
+        key = (today, datetime.now().hour)
+        cache = self._week_past_cache
+        if cache is not None and cache[0] == key:
+            return cache[1], cache[2]
+        cost = pv = 0.0
+        for r in await self._store.query_recent_days(7):
+            try:
+                age = (today - date.fromisoformat(str(r["date"]))).days
+            except (KeyError, ValueError):
+                continue
+            if 0 < age < 7:
+                cost += r.get("grid_cost_eur") or 0.0
+                pv += r.get("pv_savings_eur") or 0.0
+        self._week_past_cache = (key, cost, pv)
+        return cost, pv
+
     async def summary_with_db(self) -> dict[str, Any]:
         """Like summary() but enriched with monthly/yearly totals from SQLite."""
         today = date.today()
@@ -796,13 +836,9 @@ class CostOptimizer:
         # value. Before v4.2.9 the week was summed from memory, which holds
         # only today after a restart – the sensor then counted from the
         # restart on (01.12.2026: 22.83 € instead of about 60 €).
-        week_rows = await self._store.query_recent_days(7)
-        past = [r for r in week_rows
-                if 0 < (today - date.fromisoformat(str(r["date"]))).days < 7]
-        base["week_grid_cost_eur"] = round(
-            sum(r.get("grid_cost_eur") or 0.0 for r in past) + self._grid_cost_eur.get(today, 0.0), 6)
-        base["week_pv_savings_eur"] = round(
-            sum(r.get("pv_savings_eur") or 0.0 for r in past) + self._pv_saved_eur.get(today, 0.0), 6)
+        past_cost, past_pv = await self._week_past_sums(today)
+        base["week_grid_cost_eur"] = round(past_cost + self._grid_cost_eur.get(today, 0.0), 6)
+        base["week_pv_savings_eur"] = round(past_pv + self._pv_saved_eur.get(today, 0.0), 6)
         base.update({
             "month_grid_cost_eur":  round(month.get("grid_cost_eur", 0.0), 6),
             "month_pv_savings_eur": round(month.get("pv_savings_eur", 0.0), 6),

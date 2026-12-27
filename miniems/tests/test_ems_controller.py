@@ -14,6 +14,9 @@ class FakeOptimizer:
         self._discharge_tariff = None   # via EMSController._discharge_tariff, not read here
         self.startup_warnings: list[str] = []
 
+    def set_round_trip(self, eta):
+        self.round_trip = eta
+
     def is_cheap_rate(self, price):
         return price is not None and price < 0.10
 

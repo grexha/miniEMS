@@ -184,6 +184,9 @@ class EnergyStore:
             # battery discharges. Their quotient is what a stored kWh displaces.
             "discharge_kwh_ticks REAL DEFAULT 0",
             "discharge_value_eur REAL DEFAULT 0",
+            # v4.3.0: grid import counted in the same ticks as grid_cost_eur
+            # (average paid price). NULL on rows written before.
+            "grid_import_kwh_ticks REAL",
             # A11: daily maxima – when was the battery last full, the boiler
             # last at hygiene temperature? NULL = not recorded that day.
             "max_soc_pct REAL",
