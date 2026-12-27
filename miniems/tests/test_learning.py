@@ -211,6 +211,11 @@ class TestUse:
         ctrl._optimizer._efficiency = 0.69          # 28.11.2026
         assert ctrl._grid_charge_pays_legacy(0.2744) is True     # 0.9 × 39.4 − 27.4 > 2 ct
 
+    def test_gate_calculates_with_the_default_when_nothing_is_learned(self, make_config, fake_ws):
+        ctrl = make_controller(make_config, fake_ws)
+        ctrl._discharge_tariff = 0.30
+        assert ctrl._grid_charge_pays_legacy(0.27) is False      # 0.9 × 30 − 27 = 0 ct < 2 ct
+
     def test_learned_round_trip_decides_the_legacy_gate(self, make_config, fake_ws):
         ctrl = make_controller(make_config, fake_ws)
         ctrl._discharge_tariff = 0.3444

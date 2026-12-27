@@ -1,3 +1,7 @@
+---
+revision_date: 2026-12-27
+---
+
 # Netzladen: Wie miniEMS entscheidet
 
 Diese Seite beschreibt, wann die App den Speicher aus dem Netz lädt
@@ -86,10 +90,12 @@ flowchart TD
 
 ### Zu Schritt 7 (Wirtschaftlichkeit)
 
-Wirkungsgrad `η` und durchschnittlicher Entladetarif stammen aus der
-gespeicherten Historie. Fehlt einer der beiden Werte (frische Installation),
-wird die Prüfung **übersprungen** statt blockiert – sonst könnte eine neue
-Installation wochenlang gar nicht netzladen.
+Der Wirkungsgrad `η` ist der gelernte Akku-Rundlauf; solange noch nichts
+Gültiges gelernt ist, gelten 90 %. Die Prüfung läuft also auch ohne Messwert
+(seit v4.2.8 – vorher wurde ohne Messwert immer geladen). Beispiel: Entladetarif
+30 ct, Preis 27 ct → 0,9 × 30 − 27 = 0 ct, unter der Marge von 2 ct, es wird
+nicht geladen. Übersprungen wird die Prüfung nur, solange der Entladetarif
+fehlt (frische Installation ohne Entlade-Historie).
 
 ### Zu Schritt 9 (PV-Prognose)
 

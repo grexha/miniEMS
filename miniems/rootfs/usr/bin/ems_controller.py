@@ -2186,11 +2186,11 @@ class EMSController(PhaseBMixin, PhaseCMixin):
         ct/kWh at 91.6% efficiency, −2.2 ct at 85%), so a badly set threshold
         could buy at a loss indefinitely.
 
-        Skips the check – rather than failing closed – when efficiency or
-        discharge tariff are not yet known. Both come from accumulated history,
-        so failing closed would leave a fresh installation unable to grid charge
-        at all until a week of data existed. That would be a regression, and
-        this gate is an economic refinement, not a safety interlock.
+        η is the learned battery round trip, else DEFAULT_ROUND_TRIP_ETA, so a
+        missing measurement never waves a purchase through. Only a missing
+        discharge tariff skips the check: it comes from accumulated history,
+        and failing closed would leave a fresh installation unable to grid
+        charge at all. This is an economic refinement, not a safety interlock.
         """
         legacy = self._grid_charge_pays_legacy(price)
         if not self._cfg.soc_aware_gate_enabled or self._buy_value is None:
