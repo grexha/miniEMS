@@ -63,7 +63,7 @@ useable        = (soc − min_soc)  / 100 × capacity_kwh
 
 ## Today's Energy
 
-Accumulate from midnight; reset daily. `state_class: total_increasing`.
+Accumulate from midnight; reset daily. `state_class: total_increasing`; daily costs in € use `total` with `last_reset` at midnight since v4.3.0.
 
 | Entity | Unit | Description |
 |---|---|---|
@@ -224,7 +224,7 @@ profit = (grid_charge_kWh × efficiency × avg_discharge_tariff) − grid_charge
 
 - **Positive value** → Grid charging paid off today ✅
 - **Negative value** → Grid charging cost more than the benefit ❌
-- **No value shown** → Discharge tariff (`avg_discharge_tariff_eur_kwh`) not configured
+- **No value shown** → Discharge tariff (`avg_discharge_tariff_eur_kwh`) neither configured nor derived yet – or the add-on was not running while charging today, see [Costs](costs.md#grid-charging-strategy-roi)
 
 > **Configuration required:** `avg_discharge_tariff_eur_kwh` must be set to the average
 > tariff at which the battery discharges (e.g. 0.394366 for pure evening peak, or

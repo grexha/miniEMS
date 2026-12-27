@@ -18,6 +18,11 @@ _LOGGER = logging.getLogger(__name__)
 # sensor missed (or a sensor glitch), not the inverter's own consumption.
 IDLE_OVERHEAD_MAX_W = 500.0
 
+# Import the inverter counted but miniEMS did not price, tolerated before the
+# day's grid-charge cost counts as incomplete (sensor inaccuracy, short gaps).
+UNCOUNTED_IMPORT_MIN_KWH = 0.5
+UNCOUNTED_IMPORT_SHARE = 0.2
+
 
 class CostOptimizer:
     """Accumulates energy cost and saving metrics; persists to SQLite."""
@@ -572,6 +577,32 @@ class CostOptimizer:
     def today_grid_charge_kwh_bilanz(self) -> float | None:
         return self._grid_charge_kwh_bilanz.get(date.today())
 
+    def _uncounted_import(self) -> bool:
+        """True when miniEMS missed a relevant part of today's grid import.
+
+        The inverter's daily counter knows the whole day, the price-weighted
+        ticks only the time the add-on ran. Costs built from the ticks are then
+        too low for energies taken from the inverter (seen live: 15.1 kWh
+        charged, 0 € cost, ROI +5.25 €).
+        """
+        today = date.today()
+        if self._import_ticks_unknown == today:
+            return True
+        total = self._grid_import_kwh.get(today, 0.0)
+        missing = total - self._grid_import_kwh_ticks.get(today, 0.0)
+        return missing > max(UNCOUNTED_IMPORT_MIN_KWH, total * UNCOUNTED_IMPORT_SHARE)
+
+    def today_grid_charge_cost_bilanz_eur(self) -> float | None:
+        """Balance-based charge energy × average price paid while charging.
+
+        None without a balance, or when part of the import was not priced.
+        """
+        bilanz = self.today_grid_charge_kwh_bilanz()
+        if bilanz is None or self._uncounted_import():
+            return None
+        kwh = self.today_grid_charge_kwh()
+        return bilanz * self.today_grid_charge_cost_eur() / kwh if kwh > 0 else 0.0
+
     def today_efficiency(self) -> float | None:
         """The Deye's (production − losses) ÷ production – display only.
 
@@ -665,10 +696,13 @@ class CostOptimizer:
         Gewinn_Netzladen = (Energie_Netzladen × η × Ø_Tarif_Entladung) - Kosten_Netzladen
 
         Returns None when required inputs are unavailable: no grid charging
-        today, or no discharge tariff (configured or derived today).
+        today, its cost incomplete (add-on was down), or no discharge tariff
+        (configured or derived today).
         """
+        gc_cost = self.today_grid_charge_cost_bilanz_eur()
         bilanz = self.today_grid_charge_kwh_bilanz()
-        if bilanz is None or bilanz <= 0:
+        if bilanz is None or bilanz <= 0 or gc_cost is None \
+                or self.today_grid_charge_kwh() <= 0:
             return None
         # v4.2.8: the battery round trip, not the inverter's loss ratio.
         eta = self._round_trip
@@ -684,8 +718,6 @@ class CostOptimizer:
         if avg_discharge_tariff <= 0:
             return None
 
-        # Cost of grid charging is price-weighted per tick from power-based accumulator
-        gc_cost = self.today_grid_charge_cost_eur()
         usable_kwh = bilanz * eta
         saving = usable_kwh * avg_discharge_tariff
         return round(saving - gc_cost, 6)
@@ -784,10 +816,9 @@ class CostOptimizer:
         bilanz = self.today_grid_charge_kwh_bilanz()
         if bilanz is not None:
             result["today_grid_charge_kwh_bilanz"] = round(bilanz, 3)
-            result["today_grid_charge_cost_bilanz_eur"] = round(
-                bilanz * (gc_cost / self.today_grid_charge_kwh() if self.today_grid_charge_kwh() > 0 else 0.0),
-                6,
-            )
+        cost_bilanz = self.today_grid_charge_cost_bilanz_eur()
+        if cost_bilanz is not None:
+            result["today_grid_charge_cost_bilanz_eur"] = round(cost_bilanz, 6)
         eta = self.today_efficiency()
         if eta is not None:
             result["today_efficiency_pct"] = round(eta * 100, 1)

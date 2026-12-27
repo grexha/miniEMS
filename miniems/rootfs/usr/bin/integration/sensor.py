@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -42,6 +43,10 @@ class MiniEMSSensorDescription(SensorEntityDescription):
 # battery math. Live power readings (pv, load, grid, battery, SoC) and the
 # electricity price are sourced from user-configured external HA entities
 # (Deye, Tibber, etc.) and are NOT re-published here to avoid duplication.
+#
+# HA allows only some state classes per device class. Daily costs are TOTAL
+# with last_reset; rolling or signed € values and forecasts are plain
+# measurements and therefore carry no device class (keeps their statistics).
 
 SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
     # Mode
@@ -103,7 +108,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         status_key="today_grid_cost_eur",
         native_unit_of_measurement=_EUR,
         device_class=SensorDeviceClass.MONETARY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
+        state_class=SensorStateClass.TOTAL,
+        suggested_display_precision=2,
         icon="mdi:currency-eur",
     ),
     MiniEMSSensorDescription(
@@ -112,7 +118,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         status_key="today_pv_savings_eur",
         native_unit_of_measurement=_EUR,
         device_class=SensorDeviceClass.MONETARY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
+        state_class=SensorStateClass.TOTAL,
+        suggested_display_precision=2,
         icon="mdi:piggy-bank",
     ),
     MiniEMSSensorDescription(
@@ -121,7 +128,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         status_key="today_load_cost_eur",
         native_unit_of_measurement=_EUR,
         device_class=SensorDeviceClass.MONETARY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
+        state_class=SensorStateClass.TOTAL,
+        suggested_display_precision=2,
         icon="mdi:cash",
     ),
     MiniEMSSensorDescription(
@@ -130,7 +138,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         status_key="today_feed_in_revenue_eur",
         native_unit_of_measurement=_EUR,
         device_class=SensorDeviceClass.MONETARY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
+        state_class=SensorStateClass.TOTAL,
+        suggested_display_precision=2,
         icon="mdi:cash-plus",
     ),
     MiniEMSSensorDescription(
@@ -139,7 +148,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         status_key="today_cost_without_grid_charge",
         native_unit_of_measurement=_EUR,
         device_class=SensorDeviceClass.MONETARY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
+        state_class=SensorStateClass.TOTAL,
+        suggested_display_precision=2,
         icon="mdi:cash-minus",
     ),
     MiniEMSSensorDescription(
@@ -148,7 +158,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         status_key="today_cost_fix_price_tariff",
         native_unit_of_measurement=_EUR,
         device_class=SensorDeviceClass.MONETARY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
+        state_class=SensorStateClass.TOTAL,
+        suggested_display_precision=2,
         icon="mdi:cash",
     ),
     # ── Today: energy ────────────────────────────────────────────────────────
@@ -226,8 +237,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="week_grid_cost",
         status_key="week_grid_cost_eur",
         native_unit_of_measurement=_EUR,
-        device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
         icon="mdi:calendar-week",
     ),
     MiniEMSSensorDescription(
@@ -235,8 +246,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="week_pv_savings",
         status_key="week_pv_savings_eur",
         native_unit_of_measurement=_EUR,
-        device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
         icon="mdi:piggy-bank-outline",
     ),
     # ── Month ────────────────────────────────────────────────────────────────
@@ -245,8 +256,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="month_grid_cost",
         status_key="month_grid_cost_eur",
         native_unit_of_measurement=_EUR,
-        device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
         icon="mdi:calendar-month",
     ),
     MiniEMSSensorDescription(
@@ -254,8 +265,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="month_pv_savings",
         status_key="month_pv_savings_eur",
         native_unit_of_measurement=_EUR,
-        device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
         icon="mdi:calendar-month",
     ),
     MiniEMSSensorDescription(
@@ -263,8 +274,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="month_load_cost",
         status_key="month_load_cost_eur",
         native_unit_of_measurement=_EUR,
-        device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
         icon="mdi:calendar-month",
     ),
     MiniEMSSensorDescription(
@@ -300,8 +311,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="year_grid_cost",
         status_key="year_grid_cost_eur",
         native_unit_of_measurement=_EUR,
-        device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
         icon="mdi:calendar",
     ),
     MiniEMSSensorDescription(
@@ -309,8 +320,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="year_pv_savings",
         status_key="year_pv_savings_eur",
         native_unit_of_measurement=_EUR,
-        device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
         icon="mdi:calendar",
     ),
     MiniEMSSensorDescription(
@@ -318,8 +329,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="year_load_cost",
         status_key="year_load_cost_eur",
         native_unit_of_measurement=_EUR,
-        device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
         icon="mdi:calendar",
     ),
     # ── Predictions ──────────────────────────────────────────────────────────
@@ -328,7 +339,6 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="predicted_load",
         status_key="predicted_load_kwh",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:chart-line",
     ),
@@ -337,7 +347,6 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="predicted_pv_yield",
         status_key="predicted_pv_kwh",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:weather-sunny",
     ),
@@ -346,7 +355,6 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="remaining_load",
         status_key="remaining_load_kwh",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:home-clock",
     ),
@@ -356,7 +364,7 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="battery_free_to_charge",
         status_key="battery_kwh_freetochange",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
+        device_class=SensorDeviceClass.ENERGY_STORAGE,
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:battery-plus",
     ),
@@ -365,7 +373,7 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="battery_useable",
         status_key="battery_kwh_useable",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
+        device_class=SensorDeviceClass.ENERGY_STORAGE,
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:battery-minus",
     ),
@@ -374,7 +382,7 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="battery_capacity",
         status_key="battery_capacity_kwh",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
+        device_class=SensorDeviceClass.ENERGY_STORAGE,
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:battery",
     ),
@@ -418,7 +426,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         status_key="today_grid_charge_cost_bilanz_eur",
         native_unit_of_measurement=_EUR,
         device_class=SensorDeviceClass.MONETARY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
+        state_class=SensorStateClass.TOTAL,
+        suggested_display_precision=2,
         icon="mdi:cash",
     ),
     MiniEMSSensorDescription(
@@ -426,8 +435,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="today_grid_charge_roi",
         status_key="today_grid_charge_roi_eur",
         native_unit_of_measurement=_EUR,
-        device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
         icon="mdi:trending-up",
     ),
     MiniEMSSensorDescription(
@@ -435,8 +444,8 @@ SENSOR_DESCRIPTIONS: tuple[MiniEMSSensorDescription, ...] = (
         translation_key="today_base_price",
         status_key="today_base_price_eur",
         native_unit_of_measurement=_EUR,
-        device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
         icon="mdi:receipt",
     ),
 )
@@ -630,6 +639,18 @@ class MiniEMSSensor(CoordinatorEntity[MiniEMSCoordinator], SensorEntity):
         if not self.coordinator.data:
             return None
         return self.coordinator.data.get(self.entity_description.status_key)
+
+    @property
+    def last_reset(self) -> datetime | None:
+        """Midnight of the day the value belongs to, for the daily totals.
+
+        From the add-on's timestamp, not the clock: the first poll after
+        midnight may still carry yesterday's value.
+        """
+        if self.entity_description.state_class is not SensorStateClass.TOTAL:
+            return None
+        stamp = dt_util.parse_datetime((self.coordinator.data or {}).get("last_updated") or "")
+        return dt_util.start_of_local_day(dt_util.as_local(stamp)) if stamp else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:

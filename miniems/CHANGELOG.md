@@ -46,6 +46,14 @@
   nehmen; ohne Rundlauf-Wert rechnete er mit eigener 0,9. Jetzt nur der Tarif
   von heute und derselbe Rundlauf wie die Entscheidungen
   (`DEFAULT_ROUND_TRIP_ETA` an einer Stelle).
+- **ROI und bilanzbasierte Ladekosten** werden nicht mehr angezeigt, wenn das
+  Add-on beim Laden nicht lief: Die Energie kam vom Wechselrichter (ganzer
+  Tag), die Kosten nur aus der Laufzeit – der ROI war dann viel zu hoch. Beide
+  rechnen jetzt mit derselben Energiemenge.
+- **`state_class` der Integration:** 23 Sensoren hatten eine Kombination, die
+  HA nicht zulässt (Warnungen im Log). Tageskosten sind jetzt `total` mit
+  `last_reset`, Akku-kWh `energy_storage`; gleitende €-Werte und Prognosen
+  bleiben Messwerte ohne `device_class`.
 - **Wochenwerte:** die sechs Vortage summiert jetzt SQLite in einer Abfrage
   (wie Monat und Jahr) statt alle 15 s alle Zeilen zu laden und in Python zu
   parsen; eine Zeile mit kaputtem Datum bricht den Status nicht mehr ab.
