@@ -58,10 +58,17 @@ Ein **vollständiger HA-Neustart** ist erforderlich, um die neue benutzerdefinie
 
    | Setup | URL |
    |---|---|
-   | Standard (gleicher Host) | `http://homeassistant:8080` |
    | Hostname des Add-ons (Add-on-Seite → *Hostname*) | z. B. `http://local-miniems:8080` |
 
 4. Klicke auf **Senden**. Die Integration testet die Verbindung zu `/api/status`. Bei Erfolg werden das **miniEMS**-Gerät und alle 28 Sensoren sofort erstellt.
+
+### Adresse später ändern
+
+Der Hostname hängt vom Repository ab, aus dem das Add-on installiert ist. Ändert er sich, sind alle Sensoren „nicht verfügbar“. Neue Adresse eintragen unter:
+
+**Einstellungen → Integrationen → miniEMS → ⋮ → Neu konfigurieren**
+
+Sensoren, Optionen und Verlauf bleiben erhalten.
 
 ### Optionen (optional)
 

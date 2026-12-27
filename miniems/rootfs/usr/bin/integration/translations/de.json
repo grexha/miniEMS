@@ -7,6 +7,13 @@
         "data": {
           "base_url": "Addon-Basis-URL"
         }
+      },
+      "reconfigure": {
+        "title": "miniEMS-Adresse ändern",
+        "description": "Adresse des miniEMS-Add-ons, z. B. http://local-miniems:8080. Der Hostname steht auf der Add-on-Seite. Sensoren und Verlauf bleiben erhalten.",
+        "data": {
+          "base_url": "Addon-Basis-URL"
+        }
       }
     },
     "error": {
@@ -14,7 +21,8 @@
       "invalid_url": "Die URL muss mit http:// oder https:// beginnen."
     },
     "abort": {
-      "already_configured": "miniEMS ist bereits konfiguriert"
+      "already_configured": "miniEMS ist bereits konfiguriert",
+      "reconfigure_successful": "Adresse aktualisiert"
     }
   },
   "options": {

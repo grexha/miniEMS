@@ -19,9 +19,9 @@ from . import (
 )
 from .coordinator import REQUEST_TIMEOUT
 
-_STEP_USER_SCHEMA = vol.Schema(
-    {vol.Required(CONF_BASE_URL, default=DEFAULT_BASE_URL): str}
-)
+
+def _url_schema(default: str) -> vol.Schema:
+    return vol.Schema({vol.Required(CONF_BASE_URL, default=default): str})
 
 
 async def _test_connection(hass, base_url: str) -> bool:
@@ -36,6 +36,15 @@ async def _test_connection(hass, base_url: str) -> bool:
         return False
 
 
+async def _check_url(hass, base_url: str) -> dict[str, str]:
+    """Form errors for the entered add-on URL; empty when it answers."""
+    if not base_url.startswith(("http://", "https://")):
+        return {CONF_BASE_URL: "invalid_url"}
+    if not await _test_connection(hass, base_url):
+        return {"base": "cannot_connect"}
+    return {}
+
+
 class MiniEMSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle the initial config flow for miniEMS."""
 
@@ -48,11 +57,8 @@ class MiniEMSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             base_url = user_input[CONF_BASE_URL].strip().rstrip("/")
-            if not base_url.startswith(("http://", "https://")):
-                errors[CONF_BASE_URL] = "invalid_url"
-            elif not await _test_connection(self.hass, base_url):
-                errors["base"] = "cannot_connect"
-            else:
+            errors = await _check_url(self.hass, base_url)
+            if not errors:
                 await self.async_set_unique_id(DOMAIN)
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
@@ -62,9 +68,31 @@ class MiniEMSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user",
-            data_schema=_STEP_USER_SCHEMA,
+            data_schema=_url_schema(DEFAULT_BASE_URL),
             errors=errors,
             description_placeholders={"default_url": DEFAULT_BASE_URL},
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict | None = None
+    ) -> FlowResult:
+        """Change the add-on URL; entities, options and history stay."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        base_url = entry.data.get(CONF_BASE_URL, DEFAULT_BASE_URL)
+
+        if user_input is not None:
+            base_url = user_input[CONF_BASE_URL].strip().rstrip("/")
+            errors = await _check_url(self.hass, base_url)
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_BASE_URL: base_url}
+                )
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=_url_schema(base_url),
+            errors=errors,
         )
 
     @staticmethod

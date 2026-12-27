@@ -57,10 +57,17 @@ A **full HA restart** is required to load the new custom component — restartin
 
    | Setup | URL |
    |---|---|
-   | Default (same host) | `http://homeassistant:8080` |
    | Hostname of the add-on (add-on page → *Hostname*) | e.g. `http://local-miniems:8080` |
 
 4. Click **Submit**. The integration tests the connection to `/api/status`. If it succeeds, the **miniEMS** device and all 28 sensors are created immediately.
+
+### Changing the address later
+
+The hostname depends on the repository the add-on was installed from. If it changes, all sensors become "unavailable". Enter the new address under:
+
+**Settings → Integrations → miniEMS → ⋮ → Reconfigure**
+
+Sensors, options and history are kept.
 
 ### Options (optional)
 
