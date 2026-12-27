@@ -1,9 +1,8 @@
-name: miniEMS
+name: miniEMS Test 4.3.0
 version: "4.3.0"
 slug: miniems
 description: Mini Energy Management System for Deye inverter + Octopus Energy
 url: https://github.com/grexha/miniEMS
-image: "ghcr.io/grexha/{arch}-addon-miniems"
 arch:
   - aarch64
   - amd64
@@ -14,4 +13,4 @@ map:
 ingress: true
 ingress_port: 8080
 panel_icon: mdi:solar-panel-large
-panel_title: miniEMS
+panel_title: miniEMS Test
