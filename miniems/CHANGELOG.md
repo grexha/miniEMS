@@ -32,6 +32,9 @@
   Codeowner und den Abhängigkeiten `frontend`/`http`.
 - **CI:** neuer Workflow „Tests“ (Add-on-Tests und Integrationstests gegen
   echtes HA, `tests_ha/`); alle GitHub Actions auf Commit-SHAs gepinnt.
+- **Adresse des Add-ons änderbar:** Integration → ⋮ → „Neu konfigurieren“.
+  Bisher blieb nach einem Wechsel des Repositorys (neuer Hostname) nur Löschen
+  und neu Anlegen.
 
 ### Fixed
 
