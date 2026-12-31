@@ -10,8 +10,8 @@ Er **liest nur**: Er verstellt nichts an der Wärmepumpe und ist unabhängig von
 
 ## Einrichten
 
-1. *System → Einstellungen → Heat Pump Watch* öffnen und die Sensoren eintragen. Für den Anfang genügen die zwei Pflichtsensoren.
-2. *Enable the heat pump watch* einschalten, speichern und das Add-on neu starten.
+1. *System → Einstellungen → Wärmepumpen-Wächter* öffnen und die Sensoren prüfen. Für eine Lambda-Wärmepumpe sind sie [vorbelegt](#vorbelegung-fur-lambda-warmepumpen), sonst eintragen. Für den Anfang genügen die zwei Pflichtsensoren.
+2. *Wärmepumpen-Wächter einschalten* einschalten, speichern und das Add-on neu starten.
 3. Unter *Geräte → Wärmepumpen-Wächter* auf *Gestern jetzt prüfen* klicken. Steht dort „Daten unvollständig“, fehlen Außentemperatur oder Vorlauf-Soll für mehr als vier Stunden des Tages.
 
 ### Welche Sensoren?
@@ -48,6 +48,36 @@ Er **liest nur**: Er verstellt nichts an der Wärmepumpe und ist unabhängig von
 | Anzahl Abtauungen | `hp_watch_defrosts_entity` | Zähler | optional: Zahl der Abtauungen je Woche |
 | PV-Ertrag | `hp_watch_pv_entity` | kWh | optional: PV-Ertrag je Tag zum Einordnen |
 
+### Vorbelegung für Lambda-Wärmepumpen
+
+Seit v4.4.1 sind die Felder mit den Sensoren der Integration `lambda_heat_pumps` vorbelegt:
+
+| Feld | Standard |
+|---|---|
+| `hp_watch_ambient_entity` | `sensor.eu08l_ambient_temperature` |
+| `hp_watch_flow_setpoint_entity` | `sensor.eu08l_hc1_target_temp_flow_line` |
+| `hp_watch_offset_entity` | `sensor.eu08l_hc1_set_flow_line_offset_temperature` |
+| `hp_watch_room_setpoint_entity` | `sensor.eu08l_hc1_target_room_temperature` |
+| `hp_watch_energy_manager_entity` | `sensor.eu08l_emgr_operating_state` |
+| `hp_watch_starts_entity` | `sensor.eu08l_hp1_compressor_start_cycling_total` |
+| `hp_watch_heating_rod_entity` | `sensor.eu08l_hp1_heating_rod_runtime_total` |
+| `hp_watch_thermal_entity` | `sensor.eu08l_hp1_compressor_thermal_energy_output_accumulated` |
+| `hp_watch_hw_thermal_entity` | `sensor.eu08l_hp1_hot_water_thermal_energy_total` |
+| `hp_watch_hw_power_entity` | `sensor.eu08l_hp1_hot_water_energy_total` |
+| `hp_watch_heating_runtime_entity` | `sensor.eu08l_hp1_heating_runtime_total` |
+| `hp_watch_hw_runtime_entity` | `sensor.eu08l_hp1_hot_water_runtime_total` |
+| `hp_watch_defrost_runtime_entity` | `sensor.eu08l_hp1_defrost_runtime_total` |
+| `hp_watch_defrosts_entity` | `sensor.eu08l_hp1_defrost_cycling_total` |
+
+Das musst du selbst prüfen oder eintragen:
+
+- **Strom der ganzen Wärmepumpe** (`hp_watch_power_entity`) ist leer. Die Integration kennt nur den Verbrauch des Verdichters. Trage den kWh-Zähler deines Strommessers ein, sonst gibt es keine Wochenauswertung. Er sollte derselbe Zähler sein, den die Integration für das Warmwasser verwendet, sonst passen die Werte nicht zusammen.
+- **Anderer Name:** `eu08l` ist der Name, der beim Einrichten der Integration vorgeschlagen wird. Hast du einen anderen gewählt, heißen deine Sensoren anders.
+- **Nicht vorhandene Sensoren:** Leere das Feld, sonst meldet der Wächter den Sensor als tot (R5). Die Laufzeitsensoren gibt es erst in neueren Versionen der Integration, `ambient_temperature` nicht bei jeder Firmware der Wärmepumpe.
+- **Mehrere Wärmepumpen oder Heizkreise:** Vorbelegt sind nur die erste Wärmepumpe (`hp1`) und der erste Heizkreis (`hc1`).
+
+Beim Update von v4.4.0 werden leere Felder nur gefüllt, solange der Wächter aus ist.
+
 ### Worauf bei den Sensoren zu achten ist
 
 Der Wächter liest die Langzeitstatistik von Home Assistant. Deshalb:
@@ -77,7 +107,7 @@ Alle haben einen Standardwert und können so bleiben.
 | `hp_watch_time` | `06:30` | Uhrzeit der täglichen Prüfung, frühestens 00:20 |
 | `hp_watch_pause_setpoint_c` | `20` °C | Unter diesem Vorlauf-Soll gilt die Heizung als pausiert (R1) |
 | `hp_watch_pause_min_h` | `4` h | Ab dieser Dauer wird eine Heizpause gemeldet (R1) |
-| `heating_limit_temp_c` | `15` °C | Heizgrenze (R1), im Abschnitt *Load Forecast & Bridging Plan* |
+| `heating_limit_temp_c` | `15` °C | Heizgrenze (R1), im Abschnitt *Bedarfsprognose und Überbrückungsplanung* |
 | `hp_watch_jump_k` | `3` K | Ab dieser Änderung innerhalb einer Stunde gilt es als Sprung (R2) |
 | `hp_watch_max_starts` | `6` | Mehr Starts am Tag werden gemeldet (R3) |
 | `hp_watch_room_delta_k` | `1` K | So weit darf ein Raum unter der Wunschtemperatur liegen (R4) |
@@ -98,7 +128,7 @@ Alle haben einen Standardwert und können so bleiben.
 | R6 | Einstellung geändert | Offset, Raumsoll oder E-Manager: steht nur in der Änderungsliste | – |
 | R7 | Heizstab lief | Laufzeit über 0 | ja |
 
-Die Grenzwerte lassen sich in den Einstellungen ändern. Die Heizgrenze ist die Einstellung *Heating limit temperature* aus dem Abschnitt *Load Forecast*.
+Die Grenzwerte lassen sich in den Einstellungen ändern. Die Heizgrenze ist die Einstellung *Heizgrenze* aus dem Abschnitt *Bedarfsprognose und Überbrückungsplanung*.
 
 Hat ein Tag weniger als 20 Stunden Daten, prüft der Wächter nur die Fühler und zeigt „Daten unvollständig“.
 
@@ -109,7 +139,7 @@ Jede Auffälligkeit wird **einmal** gemeldet. Ein Raum, der zu kalt bleibt, oder
 - **Seite *Geräte → Wärmepumpen-Wächter*:** letzte Prüfung, Wochenauswertung, frühere Meldungen, geänderte Einstellungen. *Gestern jetzt prüfen* startet die Prüfung sofort.
 - **Protokoll:** jede neue Auffälligkeit und jede geänderte Einstellung.
 - **Home Assistant:** `sensor.miniems_heat_pump_watch` zeigt die Zahl der Auffälligkeiten, das Attribut `findings` die Texte.
-- **Handy:** dringende Meldungen (Spalte Push) über [ntfy](https://ntfy.sh). Dazu das Thema unter *ntfy topic* eintragen und in der ntfy-App abonnieren. *Test-Push senden* auf der Seite prüft den Weg.
+- **Handy:** dringende Meldungen (Spalte Push) über [ntfy](https://ntfy.sh). Dazu das Thema unter *ntfy-Thema* eintragen und in der ntfy-App abonnieren. *Test-Push senden* auf der Seite prüft den Weg.
 
 !!! warning "Das ntfy-Thema ist wie ein Passwort"
     Wer es kennt, kann mitlesen. Die Meldungen enthalten Raumnamen und Temperaturen und laufen über den eingetragenen Server. Ohne Thema wird nichts verschickt.
@@ -120,7 +150,7 @@ Ausgewertet wird die letzte volle Woche von Montag bis Sonntag. Welche Zähler d
 
 - **Arbeitszahl** = Wärme / Strom.
 - **Nach Außentemperatur:** nur Stunden, in denen durchgehend geheizt wurde, ohne Warmwasser und Abtauen, in Schritten von 3 K. Eine Zeile erscheint ab 5 Stunden.
-- **Vergleich:** Mit einem Vergleichszeitraum (*Reference period*, höchstens 200 Tage) stehen daneben die Werte bei gleicher Außentemperatur. Dafür eignet sich ein Zeitraum, in dem nichts verstellt wurde.
+- **Vergleich:** Mit einem Vergleichszeitraum (*Vergleichszeitraum*, höchstens 200 Tage) stehen daneben die Werte bei gleicher Außentemperatur. Dafür eignet sich ein Zeitraum, in dem nichts verstellt wurde.
 - **Heizstrom je Tag** mit Außentemperatur und PV-Ertrag. Der PV-Ertrag ist ein Maß für die Sonne, die das Haus mitheizt.
 
 Einzelne Wochen schwanken durch Sonne, Lüften und Wind. Aussagekräftig ist erst eine Abweichung, die über mehrere Wochen bleibt.

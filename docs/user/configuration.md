@@ -153,7 +153,7 @@ Zum Erstellen: **HA → Profil → Langlebige Zugriffstoken → Token erstellen*
 !!! warning "Zuerst den Simulationsmodus aktivieren"
     Bevor du die Live-Steuerung aktivierst, betreibe miniEMS mit aktiviertem `Simulationsmodus`. Überprüfe im Log, ob die richtigen Befehle für deinen Wechselrichter angezeigt werden.
 
-!!! tip "Schnell umschalten: Abschnitt „Control Mode“"
+!!! tip "Schnell umschalten: Abschnitt „Steuerungsmodus“"
     Ganz oben im Einstellungs-Tab stehen vier Schalter, die **sofort und ohne Neustart** wirken:
     **Simulation** (gilt für Akku und Wärmepumpe gemeinsam), **Batteriesteuerung an/aus**,
     **WP-Steuerung an/aus** und **Historie nachfüllen** (Import aus der HA-Statistik, siehe
@@ -251,7 +251,7 @@ Für den Temperaturabgleich sollte `outdoor_temp_entity` (Abschnitt unten)
 gesetzt sein – sonst wird das Tagesmittel aus der Stundenprognose gebildet.
 
 !!! tip "Leere Historie nach Neuinstallation"
-    Mit dem Schalter **Historie nachfüllen** (oben unter *Control Mode*,
+    Mit dem Schalter **Historie nachfüllen** (oben unter *Steuerungsmodus*,
     `history_backfill_enabled`) übernimmt miniEMS fehlende Tage der letzten
     60 Tage aus den Langzeitstatistiken von Home Assistant – Tagesverbrauch aus
     dem Lebenszeitzähler, Außentemperatur-Tagesmittel. Gemessene Tage werden
@@ -278,7 +278,7 @@ ist – so ist beim Einschalten schon Historie da.
 | `load_forecast_min_days` | `14` | Tage mit Stundenhistorie, bevor die Planung entscheidet. Vorher wird sie berechnet und angezeigt, die alte Logik entscheidet. 1–60. |
 | `heat_pump_power_entity` | leer | Leistung der Wärmepumpe in W, optional. Mehrere Entities kommagetrennt werden addiert (z. B. die drei Phasen eines Shelly 3EM). Leer = Temperaturabhängigkeit wird aus dem Gesamtverbrauch gelernt. |
 | `outdoor_temp_entity` | leer | Außentemperatur in °C, optional. Leer = Wert der laufenden Stunde aus der Stundenprognose von `weather_entity`. |
-| `history_backfill_enabled` | `false` | Schalter oben in den Einstellungen („Control Mode“), wirkt ohne Neustart: Einschalten startet den Import sofort. Beim Start fehlende Tage der letzten 60 Tage (Tagesverbrauch aus `load_consumption_total_entity`, Außentemperatur-Tagesmittel aus `outdoor_temp_entity`) aus den HA-Langzeitstatistiken nachfüllen. Nur Lücken – gemessene Tage und der laufende Tag werden nie überschrieben, ein erneuter Lauf ändert nichts. |
+| `history_backfill_enabled` | `false` | Schalter oben in den Einstellungen („Steuerungsmodus“), wirkt ohne Neustart: Einschalten startet den Import sofort. Beim Start fehlende Tage der letzten 60 Tage (Tagesverbrauch aus `load_consumption_total_entity`, Außentemperatur-Tagesmittel aus `outdoor_temp_entity`) aus den HA-Langzeitstatistiken nachfüllen. Nur Lücken – gemessene Tage und der laufende Tag werden nie überschrieben, ein erneuter Lauf ändert nichts. |
 | `heating_limit_temp_c` | `15.0` | Heizgrenze: darüber heizt die Wärmepumpe nicht. Warmwasser wird pauschal als fester Anteil gelernt. 5–25. |
 | `pv_forecast_scenario` | `blend` | Solcast-Szenario: `estimate` (Mittel), `estimate10` (pessimistisch) oder `blend`. |
 | `pv_forecast_blend_weight` | `0.7` | Bei `blend`: Anteil von `estimate`, Rest `estimate10`. Zu wenig laden kostet die volle Tarifspanne je kWh, zu viel nur die Umwandlungsverluste – deshalb leicht pessimistisch. Seit v4.2.2 je Slot nach der Sicherheit von Solcast: Liegt `estimate10 ÷ estimate90` unter 0,5, schrumpft der Anteil von `estimate` im selben Verhältnis (bei 0,18 von 70 % auf 25 %). |
@@ -508,7 +508,7 @@ der Einspeisevergütung. Der Sensor steuert nichts.
 
 Datensammlung und Steuerung der Warmwasserbereitung haben eine eigene Seite:
 [Wärmepumpe: Warmwasser-Steuerung](warmwasser.md). Dort stehen alle Einstellungen der
-Abschnitte *Heat Pump / Hot Water* und *Hot Water Control* sowie die Einrichtung für die
+Abschnitte *Wärmepumpe und Warmwasser (Datensammlung)* und *Warmwasser-Steuerung* sowie die Einrichtung für die
 Lambda-Wärmepumpe.
 
 ---

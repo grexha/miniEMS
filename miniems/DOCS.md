@@ -55,13 +55,13 @@ Unter **Einstellungen** die Abschnitte durchgehen. Wichtig sind:
 
 | Abschnitt | Inhalt |
 |---|---|
-| Inverter Entities | Leistungssensoren, Tages- und Lebenszeit-Zähler |
-| Battery Settings | Kapazität, minimaler und maximaler SoC |
-| Octopus Energy | Preis-Entity und Tarifschwellen |
-| Battery Control | Stellglieder des Wechselrichters (Ströme, Netzlade-Schalter) |
-| Load Forecast & Bridging Plan | Stündliche Bedarfsprognose, Wärmepumpe, Tarifquelle |
-| Solcast PV Forecast | Prognose-Entities (erforderlich) |
-| Heat Pump Watch | Wärmepumpen-Wächter, optional. Nötig sind nur Außentemperatur und Vorlauf-Soll |
+| Wechselrichter-Entitäten | Leistungssensoren, Tages- und Lebenszeit-Zähler |
+| Batterieeinstellungen | Kapazität, minimaler und maximaler SoC |
+| Strompreis (Octopus Energy) | Preis-Entity und Tarifschwellen |
+| Batteriesteuerung | Stellglieder des Wechselrichters (Ströme, Netzlade-Schalter) |
+| Bedarfsprognose und Überbrückungsplanung | Stündliche Bedarfsprognose, Wärmepumpe, Tarifquelle |
+| Solcast PV-Prognose | Prognose-Entities (erforderlich) |
+| Wärmepumpen-Wächter | Optional. Nötig sind nur Außentemperatur und Vorlauf-Soll |
 
 Welche Entities Pflicht und welche optional sind, zeigt die Übersicht
 [Welche Entitäten sind nötig?](https://github.com/grexha/miniEMS/blob/main/docs/user/configuration.md#welche-entitäten-sind-nötig)
@@ -150,4 +150,4 @@ Die vollständige Liste steht in der
 
 ---
 
-Zuletzt aktualisiert: 2026-12-31 (v4.4.0)
+Zuletzt aktualisiert: 2026-12-31 (v4.4.1)

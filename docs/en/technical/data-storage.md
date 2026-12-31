@@ -61,7 +61,7 @@ Supervisor reloads, and restarts.
 
 ### Schema Versioning
 
-`_version` is written by `migration.py`. The current version is **10**.
+`_version` is written by `migration.py`. The current version is **29**.
 
 When the schema changes:
 

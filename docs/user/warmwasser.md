@@ -35,7 +35,7 @@ Seit v3.5.0. Getestet mit der **Lambda**-Wärmepumpe (Integration `lambda_heat_p
 
 ### 1. Sensoren eintragen (Datensammlung)
 
-Im Tab **Einstellungen**, Abschnitt *Heat Pump / Hot Water (data collection)*:
+Im Tab **Einstellungen**, Abschnitt *Wärmepumpe und Warmwasser (Datensammlung)*:
 
 | Einstellung | Was eintragen |
 |---|---|
@@ -51,7 +51,7 @@ Gesteuert wird noch nichts.
 
 ### 2. Simulation prüfen
 
-Im Abschnitt *Hot Water Control* die Schreib-Einstellungen prüfen. Für die Lambda
+Im Abschnitt *Warmwasser-Steuerung* die Schreib-Einstellungen prüfen. Für die Lambda
 sind die Defaults schon richtig:
 
 | Einstellung | Lambda-Wert |
@@ -61,7 +61,7 @@ sind die Defaults schon richtig:
 | `hw_write_scale` | `10` (51,0 °C werden als 510 geschrieben) |
 | `hw_target_entity` | `sensor.eu08l_boil1_target_high_temperature`. Prüfen, ob der Sensor bei dir so heißt. |
 
-Dann ganz oben unter **Control Mode** die **WP-Steuerung** einschalten und
+Dann ganz oben unter **Steuerungsmodus** die **WP-Steuerung** einschalten und
 **Simulation** an lassen. Im Log stehen jetzt Zeilen wie
 
 ```text
@@ -72,7 +72,7 @@ Prüfe einen Tag lang, ob Werte und Zeitpunkte plausibel sind.
 
 ### 3. Live schalten
 
-Unter **Control Mode** die **Simulation** ausschalten. Das wirkt sofort, ohne
+Unter **Steuerungsmodus** die **Simulation** ausschalten. Das wirkt sofort, ohne
 Neustart, und gilt auch nach einem Neustart weiter.
 
 !!! warning "Simulation gilt für Akku und Wärmepumpe gemeinsam"
@@ -195,8 +195,8 @@ Strom, den die Wärmepumpe aus PV nimmt, steht dem Akku nicht zur Verfügung.
 
 | Einstellung | Standard | Beschreibung |
 |---|---|---|
-| `hw_control_enabled` | `false` | WP-Steuerung an/aus. Aus = Entscheidungen werden nur angezeigt. Auch unter *Control Mode*. |
-| `hw_control_simulation` | `true` | Nur protokollieren (`[SIM]`). Unter *Control Mode* gemeinsam mit dem Akku geschaltet. |
+| `hw_control_enabled` | `false` | WP-Steuerung an/aus. Aus = Entscheidungen werden nur angezeigt. Auch unter *Steuerungsmodus*. |
+| `hw_control_simulation` | `true` | Nur protokollieren (`[SIM]`). Unter *Steuerungsmodus* gemeinsam mit dem Akku geschaltet. |
 | `hot_water_min_temp_c` | `45` | Mindesttemperatur. Darunter startet die Schutzladung (bis zur Abschalttemperatur). |
 | `hw_day_target_c` | `45` | Temperatur, die über den Tag gehalten wird (mindestens das Minimum) |
 | `hw_morning_target_c` | `50` | **Abschalttemperatur** von Fahrplan-, Schutz- und Ad-hoc-Ladung. Zugleich das Morgenziel. Mindestens Tagesziel + 2 K, sonst wird sie beim Start angehoben. |

@@ -298,3 +298,22 @@ def test_v27_to_v28_drops_obsolete_learned_values_switch():
     result = migrate({"_version": 27, "battery_learned_values_enabled": True, "battery_min_soc": 15})
     assert "battery_learned_values_enabled" not in result
     assert result["battery_min_soc"] == 15
+
+
+def test_v28_to_v29_fills_empty_watch_entities_while_the_watch_is_off():
+    from config_loader import Config
+    from migration import _V29_HP_WATCH_ENTITIES
+    result = migrate({"_version": 28, "hp_watch_enabled": False, "hp_watch_ambient_entity": "",
+                      "hp_watch_offset_entity": "sensor.my_offset", "hp_watch_power_entity": ""})
+    assert result["hp_watch_offset_entity"] == "sensor.my_offset"
+    assert result["hp_watch_power_entity"] == ""
+    for key, entity in _V29_HP_WATCH_ENTITIES.items():
+        assert getattr(Config(), key) == entity
+        if key != "hp_watch_offset_entity":
+            assert result[key] == entity
+
+
+def test_v28_to_v29_leaves_a_running_watch_alone():
+    result = migrate({"_version": 28, "hp_watch_enabled": True, "hp_watch_starts_entity": ""})
+    assert result["hp_watch_starts_entity"] == ""
+    assert "hp_watch_thermal_entity" not in result

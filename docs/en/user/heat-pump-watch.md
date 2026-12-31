@@ -10,7 +10,7 @@ It **only reads**: it changes nothing on the heat pump and is independent of the
 
 ## Setup
 
-1. Open *System → Settings → Heat Pump Watch* and enter the sensors. The two required ones are enough to start with.
+1. Open *System → Settings → Heat Pump Watch* and check the sensors. For a Lambda heat pump they are [pre-filled](#defaults-for-lambda-heat-pumps), otherwise enter yours. The two required ones are enough to start with.
 2. Switch on *Enable the heat pump watch*, save and restart the add-on.
 3. Under *Devices → Heat Pump Watch* click the button that checks yesterday right away. If the data is reported as incomplete, outdoor temperature or flow setpoint is missing for more than four hours of the day.
 
@@ -47,6 +47,36 @@ It **only reads**: it changes nothing on the heat pump and is independent of the
 | Heat for hot water | `hp_watch_hw_thermal_entity` | kWh | optional: performance factor of hot water, only together with its electricity |
 | Number of defrosts | `hp_watch_defrosts_entity` | counter | optional: defrosts per week |
 | PV yield | `hp_watch_pv_entity` | kWh | optional: PV yield per day for context |
+
+### Defaults for Lambda heat pumps
+
+Since v4.4.1 the fields are pre-filled with the sensors of the `lambda_heat_pumps` integration:
+
+| Field | Default |
+|---|---|
+| `hp_watch_ambient_entity` | `sensor.eu08l_ambient_temperature` |
+| `hp_watch_flow_setpoint_entity` | `sensor.eu08l_hc1_target_temp_flow_line` |
+| `hp_watch_offset_entity` | `sensor.eu08l_hc1_set_flow_line_offset_temperature` |
+| `hp_watch_room_setpoint_entity` | `sensor.eu08l_hc1_target_room_temperature` |
+| `hp_watch_energy_manager_entity` | `sensor.eu08l_emgr_operating_state` |
+| `hp_watch_starts_entity` | `sensor.eu08l_hp1_compressor_start_cycling_total` |
+| `hp_watch_heating_rod_entity` | `sensor.eu08l_hp1_heating_rod_runtime_total` |
+| `hp_watch_thermal_entity` | `sensor.eu08l_hp1_compressor_thermal_energy_output_accumulated` |
+| `hp_watch_hw_thermal_entity` | `sensor.eu08l_hp1_hot_water_thermal_energy_total` |
+| `hp_watch_hw_power_entity` | `sensor.eu08l_hp1_hot_water_energy_total` |
+| `hp_watch_heating_runtime_entity` | `sensor.eu08l_hp1_heating_runtime_total` |
+| `hp_watch_hw_runtime_entity` | `sensor.eu08l_hp1_hot_water_runtime_total` |
+| `hp_watch_defrost_runtime_entity` | `sensor.eu08l_hp1_defrost_runtime_total` |
+| `hp_watch_defrosts_entity` | `sensor.eu08l_hp1_defrost_cycling_total` |
+
+You have to check or enter these yourself:
+
+- **Electricity of the whole heat pump** (`hp_watch_power_entity`) is empty. The integration only knows the consumption of the compressor. Enter the kWh counter of your electricity meter, otherwise there is no weekly evaluation. It should be the same meter that the integration uses for hot water, otherwise the values do not match.
+- **Another name:** `eu08l` is the name suggested when setting up the integration. If you chose another one, your sensors have other names.
+- **Sensors you do not have:** clear the field, otherwise the watch reports the sensor as dead (R5). The runtime sensors only exist in newer versions of the integration, and `ambient_temperature` not with every firmware of the heat pump.
+- **Several heat pumps or heating circuits:** only the first heat pump (`hp1`) and the first heating circuit (`hc1`) are pre-filled.
+
+When updating from v4.4.0, empty fields are only filled while the watch is off.
 
 ### What to look for in a sensor
 

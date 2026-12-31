@@ -1,7 +1,7 @@
 {
   "domain": "miniems",
   "name": "miniEMS",
-  "version": "4.4.0",
+  "version": "4.4.1",
   "documentation": "https://github.com/grexha/miniEMS",
   "issue_tracker": "https://github.com/grexha/miniEMS/issues",
   "dependencies": ["frontend", "http"],

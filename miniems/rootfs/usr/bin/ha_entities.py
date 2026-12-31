@@ -132,28 +132,37 @@ def candidates(field: str, states: list[dict]) -> list[dict]:
 
 
 def validate(values: dict[str, Any], states: list[dict]) -> list[dict]:
-    """Problems with the entity fields in ``values`` (empty = all fine)."""
+    """Problems with the entity fields in ``values`` (empty = all fine).
+
+    ``problem`` is the English text; ``code``, ``found`` and ``expected`` let the
+    settings page say the same in the user's language."""
     by_id = {s.get("entity_id"): s for s in states}
     problems: list[dict] = []
+    # The watch has default entities; an installation without a Lambda heat
+    # pump must be able to save its settings while the watch is off.
+    watch_off = values.get("hp_watch_enabled") is False
 
     def check(field: str, entity: str, flt) -> None:
         st = by_id.get(entity)
         if st is None:
-            problems.append({"field": field, "entity_id": entity, "problem": "does not exist"})
+            problems.append({"field": field, "entity_id": entity, "code": "missing",
+                             "problem": "does not exist"})
             return
         domains, units = flt
         if entity.split(".", 1)[0] not in domains:
-            problems.append({"field": field, "entity_id": entity,
+            problems.append({"field": field, "entity_id": entity, "code": "domain",
+                             "expected": list(domains),
                              "problem": f"wrong domain (expected {', '.join(domains)})"})
             return
         unit = (st.get("attributes") or {}).get("unit_of_measurement")
         if units is not None and unit is not None and unit not in units:
-            problems.append({"field": field, "entity_id": entity,
+            problems.append({"field": field, "entity_id": entity, "code": "unit",
+                             "found": unit, "expected": list(units),
                              "problem": f"unit {unit} (expected {', '.join(units)})"})
 
     for field, flt in FIELD_FILTERS.items():
         entity = str(values.get(field) or "").strip()
-        if entity:
+        if entity and not (watch_off and field.startswith("hp_watch_")):
             check(field, entity, flt)
     for field, flt in LIST_FILTERS.items():
         for entity in _split(values.get(field)):

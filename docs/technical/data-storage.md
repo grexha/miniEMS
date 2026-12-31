@@ -62,7 +62,7 @@ Supervisor-Neuladen und Neustarts.
 
 ### Schema-Versionierung
 
-`_version` wird von `migration.py` geschrieben. Die aktuelle Version ist **21** (v3.3.0: Felder der stündlichen Bedarfsprognose).
+`_version` wird von `migration.py` geschrieben. Die aktuelle Version ist **29** (v4.4.1: Standardsensoren des Wärmepumpen-Wächters).
 
 Bei einer Schema-Änderung:
 
@@ -70,7 +70,7 @@ Bei einer Schema-Änderung:
 2. Eine Migrationsfunktion `_vN_to_vN1(data: dict) -> dict` hinzufügen
 3. In `migration.py` registrieren
 
-Migrationskette: v0 → v1 → … → v20 → v21
+Migrationskette: v0 → v1 → … → v28 → v29
 
 ---
 

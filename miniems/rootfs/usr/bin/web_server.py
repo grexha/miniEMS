@@ -154,6 +154,21 @@ async def get_ha_language(request: Request) -> str:
 
 
 def load_translations(lang: str) -> dict:
+    """UI texts of every page. The large block of the settings page is left out,
+    because the pages embed the result – see load_settings_texts()."""
+    texts = _read_translations(lang)
+    texts.pop("settings", None)
+    return texts
+
+
+def load_settings_texts(lang: str) -> dict[str, dict[str, str]]:
+    """Texts of the settings page; what ``lang`` lacks is shown in English."""
+    english = _read_translations("en").get("settings") or {}
+    own = _read_translations(lang).get("settings") or {}
+    return {part: {**texts, **(own.get(part) or {})} for part, texts in english.items()}
+
+
+def _read_translations(lang: str) -> dict:
     tfile = _DIR / 'translations' / f'{lang}.yaml'
     if not tfile.exists():
         tfile = _DIR / 'translations' / 'en.yaml'
@@ -456,7 +471,9 @@ def create_app(
         lang = await get_ha_language(request)
         translations = load_translations(lang)
         return _TEMPLATES.TemplateResponse(
-            request, "settings.html", {"version": const.VERSION, "translations": translations, "lang": lang}
+            request, "settings.html",
+            {"version": const.VERSION, "translations": translations, "lang": lang,
+             "settings": load_settings_texts(lang)}
         )
 
     @app.get("/log", response_class=HTMLResponse)

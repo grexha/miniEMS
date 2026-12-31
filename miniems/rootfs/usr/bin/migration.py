@@ -130,6 +130,8 @@ def migrate(data: dict, *, is_fresh: bool = False) -> dict:
 
     if version < 28:
         data = _v27_to_v28(data)
+    if version < 29:
+        data = _v28_to_v29(data)
 
     data["_version"] = CURRENT_VERSION
     return data
@@ -544,6 +546,40 @@ def _v27_to_v28(data: dict) -> dict:
     learned battery round trip once it is valid, so the switch did nothing)."""
     if data.pop("battery_learned_values_enabled", None) is not None:
         _LOGGER.info("Migration v27→v28: removed battery_learned_values_enabled")
+    return data
+
+
+# Frozen copy of the v29 defaults (lambda_heat_pumps, default name "EU08L").
+_V29_HP_WATCH_ENTITIES: dict[str, str] = {
+    "hp_watch_ambient_entity": "sensor.eu08l_ambient_temperature",
+    "hp_watch_flow_setpoint_entity": "sensor.eu08l_hc1_target_temp_flow_line",
+    "hp_watch_offset_entity": "sensor.eu08l_hc1_set_flow_line_offset_temperature",
+    "hp_watch_room_setpoint_entity": "sensor.eu08l_hc1_target_room_temperature",
+    "hp_watch_energy_manager_entity": "sensor.eu08l_emgr_operating_state",
+    "hp_watch_starts_entity": "sensor.eu08l_hp1_compressor_start_cycling_total",
+    "hp_watch_heating_rod_entity": "sensor.eu08l_hp1_heating_rod_runtime_total",
+    "hp_watch_thermal_entity": "sensor.eu08l_hp1_compressor_thermal_energy_output_accumulated",
+    "hp_watch_hw_thermal_entity": "sensor.eu08l_hp1_hot_water_thermal_energy_total",
+    "hp_watch_hw_power_entity": "sensor.eu08l_hp1_hot_water_energy_total",
+    "hp_watch_heating_runtime_entity": "sensor.eu08l_hp1_heating_runtime_total",
+    "hp_watch_hw_runtime_entity": "sensor.eu08l_hp1_hot_water_runtime_total",
+    "hp_watch_defrost_runtime_entity": "sensor.eu08l_hp1_defrost_runtime_total",
+    "hp_watch_defrosts_entity": "sensor.eu08l_hp1_defrost_cycling_total",
+}
+
+
+def _v28_to_v29(data: dict) -> dict:
+    """v28 → v29: the heat pump watch got default entities (v4.4.1).
+
+    v4.4.0 stored its empty defaults, which would hide the new ones. They are
+    filled in only while the watch is off: once it is on, an empty field was
+    left empty on purpose.
+    """
+    if not data.get("hp_watch_enabled"):
+        for key, entity in _V29_HP_WATCH_ENTITIES.items():
+            if not data.get(key):
+                data[key] = entity
+        _LOGGER.info("Migration v28→v29: empty heat pump watch entities set to the Lambda defaults")
     return data
 
 

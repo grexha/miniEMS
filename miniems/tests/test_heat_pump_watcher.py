@@ -9,7 +9,7 @@ import store as store_module
 from config_loader import Config
 from event_log import EventLog
 from ha_ws_api import HAWebSocketError
-from heat_pump_watcher import HeatPumpWatcher
+from heat_pump_watcher import ROLE_FIELDS, HeatPumpWatcher
 from store import EnergyStore
 from web_server import SECRET_MASK, create_app
 
@@ -69,10 +69,12 @@ async def make(tmp_path, monkeypatch, make_config):
                 for e in ("sensor.out", "sensor.flow", "sensor.offset", "sensor.room")]
 
     def _make(**cfg):
-        base = {"hp_watch_enabled": True, "hp_watch_ambient_entity": "sensor.out",
-                "hp_watch_flow_setpoint_entity": "sensor.flow",
-                "hp_watch_offset_entity": "sensor.offset",
-                "hp_watch_ntfy_server": NTFY}
+        # No default entities: each test names the ones it needs.
+        base = {f: "" for f in vars(Config()) if f.startswith("hp_watch_") and f.endswith("_entity")}
+        base |= {"hp_watch_enabled": True, "hp_watch_ambient_entity": "sensor.out",
+                 "hp_watch_flow_setpoint_entity": "sensor.flow",
+                 "hp_watch_offset_entity": "sensor.offset",
+                 "hp_watch_ntfy_server": NTFY}
         watcher = HeatPumpWatcher(make_config(**{**base, **cfg}), db, EventLog(store=db), states, api)
         watcher.api, watcher.db = api, db
         return watcher
@@ -255,11 +257,15 @@ class TestApi:
         assert self.client(cfg=cfg).get("/api/config").json()["hp_watch_ntfy_topic"] == SECRET_MASK
 
 
-def test_no_entity_defaults():
-    """The repository is public and every installation has other sensors."""
+def test_entity_defaults():
+    """The Lambda integration's sensors; what belongs to a house stays empty."""
     cfg = Config()
-    assert all(getattr(cfg, f) == "" for f in vars(cfg)
-               if f.startswith("hp_watch_") and f.endswith(("_entity", "_rooms", "_topic")))
+    empty = {f for f in vars(cfg) if f.startswith("hp_watch_")
+             and f.endswith(("_entity", "_rooms", "_topic")) and getattr(cfg, f) == ""}
+    assert empty == {"hp_watch_power_entity", "hp_watch_pv_entity", "hp_watch_rooms",
+                     "hp_watch_ntfy_topic"}
+    assert all(getattr(cfg, f).startswith("sensor.eu08l_") for f in ROLE_FIELDS.values()
+               if f not in empty)
 
 
 def test_watcher_cannot_write_to_ha():

@@ -476,17 +476,18 @@ class Config:
     hw_setpoint_entity: str = ""
     # B8 – start advice: "Name:kWh:hours, …" (empty = none).
     flex_devices: str = ""
-    # Heat pump watch (heat_pump_watcher.py) – read-only, off by default. No
-    # entity defaults: which sensors exist depends on the installation.
+    # Heat pump watch (heat_pump_watcher.py) – read-only, off by default.
+    # The entities are those of the lambda_heat_pumps integration with its
+    # default name "EU08L" (first heat pump, first heating circuit).
     hp_watch_enabled: bool = False
     hp_watch_time: str = "06:30"
-    hp_watch_ambient_entity: str = ""
-    hp_watch_flow_setpoint_entity: str = ""
-    hp_watch_offset_entity: str = ""
-    hp_watch_room_setpoint_entity: str = ""
-    hp_watch_energy_manager_entity: str = ""
-    hp_watch_starts_entity: str = ""
-    hp_watch_heating_rod_entity: str = ""
+    hp_watch_ambient_entity: str = "sensor.eu08l_ambient_temperature"
+    hp_watch_flow_setpoint_entity: str = "sensor.eu08l_hc1_target_temp_flow_line"
+    hp_watch_offset_entity: str = "sensor.eu08l_hc1_set_flow_line_offset_temperature"
+    hp_watch_room_setpoint_entity: str = "sensor.eu08l_hc1_target_room_temperature"
+    hp_watch_energy_manager_entity: str = "sensor.eu08l_emgr_operating_state"
+    hp_watch_starts_entity: str = "sensor.eu08l_hp1_compressor_start_cycling_total"
+    hp_watch_heating_rod_entity: str = "sensor.eu08l_hp1_heating_rod_runtime_total"
     # "Name:sensor.x:21.5, …" – the temperature is optional (no R4 check without).
     hp_watch_rooms: str = ""
     # The outdoor limit is heating_limit_temp_c above.
@@ -496,14 +497,16 @@ class Config:
     hp_watch_max_starts: int = 6
     hp_watch_room_delta_k: float = 1.0
     # Weekly evaluation: lifetime counters.
-    hp_watch_thermal_entity: str = ""
+    hp_watch_thermal_entity: str = "sensor.eu08l_hp1_compressor_thermal_energy_output_accumulated"
+    # No default: the integration only knows the compressor's own consumption,
+    # which does not go with a hot-water counter fed by an external meter.
     hp_watch_power_entity: str = ""
-    hp_watch_hw_thermal_entity: str = ""
-    hp_watch_hw_power_entity: str = ""
-    hp_watch_heating_runtime_entity: str = ""
-    hp_watch_hw_runtime_entity: str = ""
-    hp_watch_defrost_runtime_entity: str = ""
-    hp_watch_defrosts_entity: str = ""
+    hp_watch_hw_thermal_entity: str = "sensor.eu08l_hp1_hot_water_thermal_energy_total"
+    hp_watch_hw_power_entity: str = "sensor.eu08l_hp1_hot_water_energy_total"
+    hp_watch_heating_runtime_entity: str = "sensor.eu08l_hp1_heating_runtime_total"
+    hp_watch_hw_runtime_entity: str = "sensor.eu08l_hp1_hot_water_runtime_total"
+    hp_watch_defrost_runtime_entity: str = "sensor.eu08l_hp1_defrost_runtime_total"
+    hp_watch_defrosts_entity: str = "sensor.eu08l_hp1_defrost_cycling_total"
     hp_watch_pv_entity: str = ""
     # Period to compare with, YYYY-MM-DD, both days included (empty = none).
     hp_watch_ref_start: str = ""

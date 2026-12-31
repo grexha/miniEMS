@@ -26,7 +26,7 @@ als `select`-Entität bereit; es gilt der zuletzt geschriebene Wert.
 Auf der Einstellungsseite bietet jedes Entitätsfeld beim Anklicken die passenden
 HA-Entitäten an, gefiltert nach Domain und Einheit. Beim Speichern prüft miniEMS jede
 eingetragene Entität. Existiert sie nicht oder passen Domain bzw. Einheit nicht, wird
-nicht gespeichert, und die Seite nennt Feld und Grund. „Save anyway“ speichert trotzdem,
+nicht gespeichert, und die Seite nennt Feld und Grund. „Trotzdem speichern“ speichert trotzdem,
 zum Beispiel wenn eine Integration gerade nicht geladen ist.
 
 ---

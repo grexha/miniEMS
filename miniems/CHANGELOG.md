@@ -1,5 +1,22 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 4.4.1
+
+### Fixed
+
+- **Einstellungsseite auf Deutsch:** Abschnitte, Felder, Hinweise und Meldungen
+  richten sich jetzt nach der Sprache von Home Assistant. Bisher waren sie immer
+  englisch. Gespeicherte Werte und Feldnamen ändern sich nicht.
+
+### Changed
+
+- **Wärmepumpen-Wächter mit den Sensoren der Lambda-Integration vorbelegt**
+  (Standardname „EU08L“). Beim Update werden leere Felder nur gefüllt, solange der
+  Wächter aus ist. Eigene Einträge bleiben. Leer bleibt der Strom der ganzen
+  Wärmepumpe, dafür hat die Integration keinen Sensor.
+- Solange der Wächter aus ist, prüft die Einstellungsseite seine Sensoren beim
+  Speichern nicht.
+
 ## 4.4.0
 
 ### Added
