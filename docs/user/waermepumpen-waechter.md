@@ -10,12 +10,54 @@ Er **liest nur**: Er verstellt nichts an der Wärmepumpe und ist unabhängig von
 
 ## Einrichten
 
-*System → Einstellungen → Heat Pump Watch*. Nötig sind nur zwei Sensoren: **Außentemperatur** und **Vorlauf-Soll** des Heizkreises. Alles andere ist freiwillig. Fehlt ein Sensor, entfällt nur die Prüfung, die ihn braucht.
+1. *System → Einstellungen → Heat Pump Watch* öffnen und die Sensoren eintragen. Für den Anfang genügen die zwei Pflichtsensoren.
+2. *Enable the heat pump watch* einschalten, speichern und das Add-on neu starten.
+3. Unter *Geräte → Wärmepumpen-Wächter* auf *Gestern jetzt prüfen* klicken. Steht dort „Daten unvollständig“, fehlen Außentemperatur oder Vorlauf-Soll für mehr als vier Stunden des Tages.
 
-Der Wächter nutzt die Langzeitstatistik von Home Assistant. Deshalb:
+### Welche Sensoren?
 
-- Nur `sensor`-Entitäten mit Statistik eintragen. `number`- und `climate`-Entitäten haben keine. Für Offset und Raumsoll also den Sensor nehmen, der den Wert der Wärmepumpe anzeigt.
-- Bei Wärme, Strom, Laufzeiten, Starts und Abtauungen die Zähler eintragen, die immer weiterlaufen, nicht die Tageswerte.
+**Pflicht:** Fehlt einer der beiden, prüft der Wächter nichts.
+
+| Sensor | Feld | Einheit | Wofür |
+|---|---|---|---|
+| Außentemperatur | `hp_watch_ambient_entity` | °C | Heizpause, Vollständigkeit der Daten, Wochenauswertung |
+| Vorlauf-Soll des Heizkreises | `hp_watch_flow_setpoint_entity` | °C | Heizpause, Sprünge, Vollständigkeit der Daten |
+
+**Optional für die tägliche Prüfung:** Fehlt einer, entfällt nur das, was in der letzten Spalte steht.
+
+| Sensor | Feld | Einheit | Ohne ihn |
+|---|---|---|---|
+| Vorlauf-Offset | `hp_watch_offset_entity` | K | Änderungen werden nicht aufgelistet. Eine Verstellung von Hand kann als Sprung (R2) gemeldet werden |
+| Raumsoll | `hp_watch_room_setpoint_entity` | °C | wie beim Offset |
+| Zustand des E-Managers | `hp_watch_energy_manager_entity` | – | Änderungen des E-Managers werden nicht aufgelistet |
+| Raumfühler | `hp_watch_rooms` | °C | keine Prüfung auf zu kalte Räume (R4) |
+| Verdichterstarts | `hp_watch_starts_entity` | Zähler | keine Prüfung auf viele Starts (R3), keine Starts in der Wochenauswertung |
+| Laufzeit des Heizstabs | `hp_watch_heating_rod_entity` | h, Zähler | keine Meldung, wenn der Heizstab lief (R7) |
+
+**Für die Wochenauswertung:** Sie läuft nur, wenn neben der Außentemperatur **alle drei** Pflichtzähler eingetragen sind.
+
+| Zähler | Feld | Einheit | Nötig? |
+|---|---|---|---|
+| Erzeugte Wärme des Verdichters | `hp_watch_thermal_entity` | Wh oder kWh | **Pflicht** |
+| Strom der ganzen Wärmepumpe | `hp_watch_power_entity` | kWh | **Pflicht** |
+| Laufzeit Heizen | `hp_watch_heating_runtime_entity` | h | **Pflicht** |
+| Laufzeit Warmwasser | `hp_watch_hw_runtime_entity` | h | empfohlen: hält Warmwasserstunden aus dem Vergleich nach Außentemperatur |
+| Laufzeit Abtauen | `hp_watch_defrost_runtime_entity` | h | empfohlen: hält Abtaustunden aus diesem Vergleich |
+| Strom für Warmwasser | `hp_watch_hw_power_entity` | kWh | empfohlen: Ohne ihn enthält der Heizstrom auch das Warmwasser |
+| Wärme für Warmwasser | `hp_watch_hw_thermal_entity` | kWh | optional: Arbeitszahl des Warmwassers, nur zusammen mit dessen Strom |
+| Anzahl Abtauungen | `hp_watch_defrosts_entity` | Zähler | optional: Zahl der Abtauungen je Woche |
+| PV-Ertrag | `hp_watch_pv_entity` | kWh | optional: PV-Ertrag je Tag zum Einordnen |
+
+### Worauf bei den Sensoren zu achten ist
+
+Der Wächter liest die Langzeitstatistik von Home Assistant. Deshalb:
+
+- **Nur `sensor`-Entitäten mit Statistik eintragen.** `number`- und `climate`-Entitäten haben keine. Für Offset und Raumsoll also den Sensor nehmen, der den Wert der Wärmepumpe anzeigt. Ob ein Sensor Statistik hat, zeigt *Entwicklerwerkzeuge → Statistik*.
+- **Ausnahme E-Manager:** Hier genügt der normale Verlauf. Möglich sind `sensor`, `select`, `switch` und `binary_sensor`.
+- **Zähler, die immer weiterlaufen:** Bei Wärme, Strom, Laufzeiten, Starts und Abtauungen den Gesamtzähler nehmen, nicht den Tageswert.
+- **Außentemperatur:** den gemessenen Wert nehmen, nicht einen gedämpften oder berechneten.
+
+Alle eingetragenen Sensoren außer dem E-Manager prüft der Wächter auch darauf, ob sie fehlen oder seit über einer Stunde nicht verfügbar sind (R5).
 
 **Räume** als Liste `Name:Sensor:Wunschtemperatur`, getrennt durch Kommas:
 
@@ -23,7 +65,26 @@ Der Wächter nutzt die Langzeitstatistik von Home Assistant. Deshalb:
 Wohnzimmer:sensor.beispiel_wohnzimmer:21, Bad:sensor.beispiel_bad:22.5, Flur:sensor.beispiel_flur
 ```
 
-Dezimalstellen mit Punkt. Ohne Temperatur prüft der Wächter nur, ob der Fühler noch Werte liefert.
+Dezimalstellen mit Punkt, erlaubt sind 5 bis 35 °C. Ohne Temperatur prüft der Wächter nur, ob der Fühler noch Werte liefert.
+
+### Weitere Einstellungen
+
+Alle haben einen Standardwert und können so bleiben.
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
+| `hp_watch_enabled` | aus | Wächter einschalten |
+| `hp_watch_time` | `06:30` | Uhrzeit der täglichen Prüfung, frühestens 00:20 |
+| `hp_watch_pause_setpoint_c` | `20` °C | Unter diesem Vorlauf-Soll gilt die Heizung als pausiert (R1) |
+| `hp_watch_pause_min_h` | `4` h | Ab dieser Dauer wird eine Heizpause gemeldet (R1) |
+| `heating_limit_temp_c` | `15` °C | Heizgrenze (R1), im Abschnitt *Load Forecast & Bridging Plan* |
+| `hp_watch_jump_k` | `3` K | Ab dieser Änderung innerhalb einer Stunde gilt es als Sprung (R2) |
+| `hp_watch_max_starts` | `6` | Mehr Starts am Tag werden gemeldet (R3) |
+| `hp_watch_room_delta_k` | `1` K | So weit darf ein Raum unter der Wunschtemperatur liegen (R4) |
+| `hp_watch_ref_start`, `hp_watch_ref_end` | leer | Vergleichszeitraum der Wochenauswertung (`JJJJ-MM-TT`), höchstens 200 Tage |
+| `hp_watch_notify_enabled` | an | Dringende Meldungen aufs Handy schicken |
+| `hp_watch_ntfy_server` | `https://ntfy.sh` | ntfy-Server |
+| `hp_watch_ntfy_topic` | leer | ntfy-Thema. Leer = kein Push |
 
 ## Was täglich geprüft wird
 
@@ -33,7 +94,7 @@ Dezimalstellen mit Punkt. Ohne Temperatur prüft der Wächter nur, ob der Fühle
 | R2 | Sprung im Vorlauf-Soll | mindestens 3 K innerhalb einer Stunde, ohne dass Offset oder Raumsoll geändert wurde | – |
 | R3 | Viele Starts | mehr als 6 Verdichterstarts am Tag | – |
 | R4 | Raum zu kalt | an 2 Tagen in Folge im Mittel mehr als 1 K unter der Wunschtemperatur | ja |
-| R5 | Fühler tot | seit 24 Stunden keine Werte oder seit über einer Stunde nicht verfügbar | ja |
+| R5 | Fühler tot | seit über einer Stunde nicht verfügbar. Bei Außentemperatur, Vorlauf-Soll und Räumen auch: seit 24 Stunden keine Werte | ja |
 | R6 | Einstellung geändert | Offset, Raumsoll oder E-Manager: steht nur in der Änderungsliste | – |
 | R7 | Heizstab lief | Laufzeit über 0 | ja |
 
@@ -55,7 +116,7 @@ Jede Auffälligkeit wird **einmal** gemeldet. Ein Raum, der zu kalt bleibt, oder
 
 ## Wochenauswertung
 
-Ausgewertet wird die letzte volle Woche von Montag bis Sonntag. Nötig sind Wärme und Strom der Wärmepumpe und die Heizlaufzeit, für ein sauberes Ergebnis auch Laufzeiten von Warmwasser und Abtauung.
+Ausgewertet wird die letzte volle Woche von Montag bis Sonntag. Welche Zähler dafür nötig sind, steht unter [Welche Sensoren?](#welche-sensoren).
 
 - **Arbeitszahl** = Wärme / Strom.
 - **Nach Außentemperatur:** nur Stunden, in denen durchgehend geheizt wurde, ohne Warmwasser und Abtauen, in Schritten von 3 K. Eine Zeile erscheint ab 5 Stunden.

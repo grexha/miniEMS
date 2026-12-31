@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-12-27
+revision_date: 2026-12-31
 ---
 
 # Technische Referenz
@@ -25,6 +25,8 @@ Dieser Abschnitt dokumentiert das interne Design von miniEMS v1.5.3 für Entwick
 | `weather_client.py` | Ruft `weather.get_forecasts` HA-Action auf; 30-Minuten-Cache |
 | `store.py` | SQLite-Persistenz für tägliche Energiehistorie (`/data/miniems.db`) |
 | `inverter_controller.py` | Schreibt Lade-/Entladesteuerung an Wechselrichter-Entities |
+| `heat_pump_watch.py` | Wärmepumpen-Wächter: Regeln und Wochenauswertung, reine Berechnung |
+| `heat_pump_watcher.py` | Wärmepumpen-Wächter: Daten holen, täglicher Lauf, Meldungen; nur lesend |
 | `web_server.py` | FastAPI; liefert Dashboard, Einstellungen, Log und `/api/status` |
 | `templates/dashboard.html` | Dashboard-Jinja2-Template mit JavaScript-Auto-Refresh |
 | `templates/settings.html` | Einstellungsformular-Jinja2-Template |
@@ -41,4 +43,4 @@ Dieser Abschnitt dokumentiert das interne Design von miniEMS v1.5.3 für Entwick
 - [Datenspeicherung](data-storage.md) — Konfigurationsdateien, SQLite-Schema, In-Memory-Zustand
 - [API-Referenz](api.md) — interne HTTP-Endpunkte
 - [Sensor-Staleness](sensor-staleness.md) — wie veraltete/tote Sensoren erkannt werden
-- [HA-Sensor-Referenz](sensors.md) — alle 28 nativen Home-Assistant-Sensoren
+- [HA-Sensor-Referenz](sensors.md) — die nativen Home-Assistant-Sensoren

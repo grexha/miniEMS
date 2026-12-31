@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-04-07
+revision_date: 2026-12-31
 ---
 
 # Getting Started
@@ -14,7 +14,8 @@ revision_date: 2026-04-07
 | **PV surplus charging** | Detects PV surplus and switches the inverter to charge the battery from solar |
 | **Battery protection** | Blocks discharging when SoC falls below your configured minimum |
 | **Cost tracking** | Tracks daily grid cost, PV savings, feed-in revenue, and grid-charge cost |
-| **HA sensors** | Publishes 28 computed sensors under `sensor.miniems_*` via a custom integration |
+| **HA sensors** | Publishes computed sensors under `sensor.miniems_*` via a custom integration |
+| **Heat pump watch** | Checks daily whether the heat pump ran normally (read-only, see [Heat Pump Watch](heat-pump-watch.md)) |
 | **Live dashboard** | Ingress panel with auto-refresh, warnings banner, and mode-change log |
 | **Solcast integration** | Reads your Solcast PV forecast directly from HA entities |
 | **Prediction fallback** | Temperature-rule fallback when Solcast or historical data is unavailable |
@@ -30,6 +31,8 @@ revision_date: 2026-04-07
 | Weather integration with hourly forecast | For the temperature-based load forecast |
 | (Optional) Heat pump power meter | e.g. Shelly 3EM – separates heat pump and base load |
 | (Optional) Outdoor temperature sensor | Otherwise the weather forecast temperature is used |
+
+Which entities you have to enter and which are optional: [Which entities are needed?](configuration.md#which-entities-are-needed)
 
 ## Quick Start
 

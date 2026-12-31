@@ -1,10 +1,10 @@
 ---
-revision_date: 2026-10-29
+revision_date: 2026-12-31
 ---
 
 # HA-Sensor-Referenz
 
-miniEMS stellt **28 native Home-Assistant-Sensoren** über die benutzerdefinierte Integration bereit,
+miniEMS stellt native Home-Assistant-Sensoren über die benutzerdefinierte Integration bereit,
 die in `miniems/rootfs/usr/bin/integration/` enthalten ist. Die Integration ruft
 `/api/status` alle 30 Sekunden ab und registriert alle Sensoren unter einem einzelnen
 **miniEMS**-Gerät.
@@ -211,7 +211,18 @@ Python-Code ist trotzdem ein HA-Neustart nötig.
 
 ---
 
+## Wärmepumpen-Wächter
+
+| Entity-ID | Key | Device Class | Beschreibung |
+|---|---|---|---|
+| `sensor.miniems_heat_pump_watch` | `hp_watch` (verschachtelt) | – | Seit v4.4.0: Zahl der Auffälligkeiten der letzten Prüfung (`hp_watch.count`). Unterklasse `MiniEMSHeatPumpWatchSensor`. Attribute: `findings`, `day`, `data_complete`, `checked_at`, `error`. |
+
+---
+
 ## Sensor-Anzahl-Zusammenfassung
+
+Gezählt sind die auf dieser Seite beschriebenen Sensoren. Die übrigen (Preise, Plan, E-Auto,
+Heizung, Ersparnis) stehen unter [Home-Assistant-Sensoren](../user/sensors.md).
 
 | Kategorie | Anzahl |
 |---|---|
@@ -225,8 +236,9 @@ Python-Code ist trotzdem ein HA-Neustart nötig.
 | Jahrestotale | 3 |
 | Vorhersagen | 2 |
 | Wechselrichter-Steuerung | 1 |
-| Warmwasser | 1 |
-| **Gesamt** | **30** |
+| Warmwasser | 2 |
+| Wärmepumpen-Wächter | 1 |
+| **Gesamt** | **32** |
 
 ---
 

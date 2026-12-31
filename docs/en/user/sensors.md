@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-12-27
+revision_date: 2026-12-31
 ---
 
 # Home Assistant Sensors
@@ -162,6 +162,14 @@ Aggregated from the `daily_stats` database table.
 | Entity | States | Description |
 |---|---|---|
 | `sensor.miniems_inverter_write_status` | `ok` / `warning` / `error` | Whether the inverter is currently responding to commands reliably. `error` only once a channel (charge current/discharge current/grid-charge switch) has been unconfirmed long enough to actually affect real operation — not on every short, self-resolving timeout. Attributes: `write_errors`, `write_unconfirmed`, `stuck_channels`. |
+
+---
+
+## Heat Pump Watch (since v4.4.0)
+
+| Entity | State | Description |
+|---|---|---|
+| `sensor.miniems_heat_pump_watch` | Number of findings | Result of the last daily check, 0 = all fine. Attributes: `findings` (texts), `day` (day checked), `data_complete`, `checked_at`, `error`. Setup: [Heat Pump Watch](heat-pump-watch.md). |
 
 ---
 

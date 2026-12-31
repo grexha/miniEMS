@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-04-07
+revision_date: 2026-12-31
 ---
 
 # Dashboard & UI
@@ -14,7 +14,7 @@ Since v4.2.0 there are five main tabs, with the previous pages below them:
 |---|---|---|
 | **Now** | `/` | Live status with a plain sentence on the current decision, the next action, short status of every consumer, costs, battery, Solcast |
 | **Plan** | `/plan` | Every plan on one time axis (battery, grid charge, hot water, EV, heating, with price and PV in the background), what the plans are based on, manual override with expiry, plan fidelity |
-| **Devices** | `/consumers` | Hot water, heating, EV, main fuse, start advice. Sub page **Heat Pump** (`/heatpump`) |
+| **Devices** | `/consumers` | Hot water, heating, EV, main fuse, start advice. Sub pages **Heat Pump** (`/heatpump`) and **Heat pump watch** (`/hpwatch`) |
 | **Costs** | `/costs` | Savings against a household without PV and battery (7 days, month, per day), today's values |
 | **System** | `/system` | Control state, alerts, warnings. Sub pages **Settings**, **Log**, **Database**, **Device detection**, **config.json**, **options.json** |
 

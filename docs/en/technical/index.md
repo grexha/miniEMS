@@ -40,4 +40,4 @@ This section documents the internal design of miniEMS v1.5.3 for contributors an
 - [Data Storage](data-storage.md) — config files, SQLite schema, in-memory state
 - [API Reference](api.md) — internal HTTP endpoints
 - [Sensor Staleness](sensor-staleness.md) — how outdated/dead sensors are detected
-- [HA Sensor Reference](sensors.md) — all 28 native Home Assistant sensors
+- [HA Sensor Reference](sensors.md) — the native Home Assistant sensors

@@ -85,6 +85,7 @@ nav = [
     { "Event Log" = "en/user/log.md" },
     { "Database Viewer" = "en/user/database.md" },
     { "HA Sensors" = "en/user/sensors.md" },
+    { "Heat Pump: Watch" = "en/user/heat-pump-watch.md" },
   ]},
   { "Technical Reference (EN)" = [
     { "Overview" = "en/technical/index.md" },

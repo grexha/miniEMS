@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-08-14
+revision_date: 2026-12-31
 ---
 
 # miniEMS – Mini Energy Management System
@@ -15,6 +15,7 @@ revision_date: 2026-08-14
 | **Batterieschutz** | Blockiert das Entladen, wenn der SoC unter den konfigurierten Mindestwert fällt |
 | **Kostenverfolgung** | Verfolgt tägliche Netzkosten, PV-Einsparungen, Einspeisevergütung und Netzladekosten |
 | **HA-Sensoren** | Veröffentlicht berechnete Sensoren unter `sensor.miniems_*` über eine benutzerdefinierte Integration |
+| **Wärmepumpen-Wächter** | Prüft täglich, ob die Wärmepumpe unauffällig lief, und meldet Auffälligkeiten (nur lesend, siehe [Wärmepumpen-Wächter](user/waermepumpen-waechter.md)) |
 | **Live-Dashboard** | Ingress-Panel mit automatischer Aktualisierung, Warnungsbanner und Moduswechsel-Log |
 | **Solcast-Integration** | Liest die Solcast-PV-Prognose direkt aus HA-Entitäten |
 | **Vorhersage-Fallback** | Temperaturbasierter Fallback, wenn Solcast oder historische Daten nicht verfügbar sind |
@@ -32,11 +33,13 @@ revision_date: 2026-08-14
 
 - [Erste Schritte](user/index.md) — Funktionsüberblick und Voraussetzungen
 - [Installation](user/installation.md)
-- [Konfiguration](user/configuration.md) — alle Konfigurationswerte erklärt
+- [Konfiguration](user/configuration.md) — nötige und optionale Entitäten, alle Konfigurationswerte erklärt
 - [Dashboard & Oberfläche](user/dashboard.md)
 - [Ereignisprotokoll](user/log.md)
 - [Datenbank](user/database.md)
 - [HA-Sensoren](user/sensors.md)
+- [Wärmepumpe: Warmwasser](user/warmwasser.md)
+- [Wärmepumpe: Wächter](user/waermepumpen-waechter.md)
 
 **Technische Referenz**
 

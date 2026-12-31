@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-12-27
+revision_date: 2026-12-31
 ---
 
 # Configuration
@@ -21,6 +21,50 @@ Values are stored in `/data/config.json` and survive restarts, updates, and Supe
     The merged result is written back to `/data/config.json` on every start, so your settings are never lost. Old field names (e.g. from versions before v2.0) are migrated automatically to their current names.
 
     Values that do **not** appear on the Settings form can be edited directly as JSON via the **config.json** / **options.json** tabs in the dashboard (see the "Raw File Editors" section at the bottom of this page).
+
+---
+
+## Which entities are needed?
+
+Many fields are pre-filled with the names of a Deye system. If your entities are named differently, enter yours. Details on every field are in the sections below.
+
+**Required for operation.** If one is missing, the warnings banner says so.
+
+| What | Field | Without it |
+|---|---|---|
+| Battery state of charge (%) | `battery_soc_entity` | miniEMS does not intervene (`Idle`) |
+| Battery power (W) | `battery_power_entity` | Same as for the state of charge, because it shows whether that value is still current |
+| PV power (W) | `pv_power_entity` | PV surplus is not detected |
+| House load (W) | `load_power_entity` | PV surplus is not detected |
+| Grid power (W) | `grid_power_entity` | Grid import and feed-in are missing from the accounting |
+| Electricity price (€/kWh) | `electricity_price_entity` | No grid charging, no costs |
+| Solcast: remaining today, today, tomorrow | `solcast_remaining_today_entity`, `solcast_today_entity`, `solcast_tomorrow_entity` | Simple rules only instead of planning |
+
+**Required if miniEMS is to control something.**
+
+| Function | Entities needed | Optional |
+|---|---|---|
+| Control the battery | `inverter_charge_current_entity`, `battery_discharging_current_entity`, `grid_charge_switch_entity` | `inverter_grid_charge_current_entity` (recommended for Deye), `grid_export_limit_entity` |
+| Hot water | `boil_temp_entity`, for writing `hw_setpoint_entity` or the service template `hw_write_service`, plus `hw_target_entity` for confirmation (not needed with `hw_setpoint_entity`) | `outdoor_temp_entity`, `heat_pump_power_entity`, `hw_compressor_entity`, `hw_workday_entity`. See [Hot water (German)](../../user/warmwasser.md) |
+| Heating | `heating_offset_entity` | `heating_room_temp_entity` (required for the preheating planner), `heat_pump_power_entity`, `heating_surplus_entity` |
+| EV | `ev_charge_power_entity` or `ev_plugged_entity`, for control `ev_current_entity` or `ev_enable_entity` | `ev_soc_entity`, `ev_status_entity`, `ev_phases_entity` and the helpers for mode, target and departure |
+| Main fuse | three `phase_current_entities` and the rated current `fuse_rated_a` | `phase_power_entities`, `grid_dimming_entity` |
+| Heat pump watch (read-only) | `hp_watch_ambient_entity`, `hp_watch_flow_setpoint_entity` | All others. See [Heat Pump Watch](heat-pump-watch.md#which-sensors) |
+
+**Recommended, but not needed.**
+
+| What | Field | What it brings |
+|---|---|---|
+| Lifetime counters for import, feed-in, consumption (kWh) | `grid_import_total_entity`, `feed_in_total_entity`, `load_consumption_total_entity` | Accurate daily values, even after a restart |
+| Daily counters for the same (kWh) | `grid_import_energy_entity`, `feed_in_energy_entity`, `load_consumption_entity` | Substitute for missing lifetime counters |
+| Battery voltage (V) | `battery_voltage_entity` | Estimate of the charging power for the charge plan and the PV strategy |
+| Weather | `weather_entity` | Temperature forecast for the load forecast |
+| Outdoor temperature (°C), measured | `outdoor_temp_entity` | More accurate load forecast |
+| Heat pump power (W) | `heat_pump_power_entity` | Separates heat pump and household |
+| Last Solcast fetch | `solcast_last_fetch_entity` | Detects outdated forecasts |
+| Feed-in price (€/kWh) | `feed_in_price_entity` | Detects unpaid feed-in |
+
+Functions you do not use need no entities. The extra sensors for efficiency and ROI are listed under [Advanced Sensors](#advanced-sensors-for-balance-based-cost-calculation).
 
 ---
 
@@ -82,7 +126,7 @@ To create one: **HA → Profile → Long-Lived Access Tokens → Create Token**.
 | `fix_price` | `0.30` | Fixed-rate tariff for the "Cost at Fix Price" comparison sensor |
 
 !!! info "Price tier logic"
-    Three tiers classify every tick's consumption for the [Price Tier Usage](dashboard.md#price-tier-usage) dashboard section and the six `sensor.miniems_*kwh*rate` HA sensors:
+    Three tiers classify every tick's consumption for the [Price Tier Usage](sensors.md#price-tier-usage) dashboard section and the six `sensor.miniems_*kwh*rate` HA sensors:
 
     | Tier | Condition |
     |---|---|
@@ -432,6 +476,15 @@ tariff. The sensor steers nothing.
 | Setting | Default | Description |
 |---|---|---|
 | `hw_setpoint_entity` | empty | Boiler setpoint as a `number` entity instead of `hw_write_service`/`hw_write_data`, for heat pumps whose integration offers the setpoint directly. Empty = service template as before (Lambda). |
+
+---
+
+## Heat Pump Watch (since v4.4.0)
+
+Checks once a day whether the heat pump ran normally on the previous day, and only reads.
+Two sensors are required: outdoor temperature (`hp_watch_ambient_entity`) and flow setpoint
+(`hp_watch_flow_setpoint_entity`). All others are optional. Which ones there are and what is
+lost without them is on its own page: [Heat Pump Watch](heat-pump-watch.md).
 
 ---
 

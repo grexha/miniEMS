@@ -1,0 +1,124 @@
+---
+revision_date: 2026-12-31
+---
+
+# Heat Pump Watch
+
+Once a day the watch checks whether the heat pump ran normally on the previous day, and only speaks up if something is wrong. Once a week it compares the efficiency at the same outdoor temperature.
+
+It **only reads**: it changes nothing on the heat pump and is independent of the hot-water and heating control. It is off by default.
+
+## Setup
+
+1. Open *System → Settings → Heat Pump Watch* and enter the sensors. The two required ones are enough to start with.
+2. Switch on *Enable the heat pump watch*, save and restart the add-on.
+3. Under *Devices → Heat Pump Watch* click the button that checks yesterday right away. If the data is reported as incomplete, outdoor temperature or flow setpoint is missing for more than four hours of the day.
+
+### Which sensors?
+
+**Required:** if either is missing, the watch checks nothing.
+
+| Sensor | Field | Unit | Used for |
+|---|---|---|---|
+| Outdoor temperature | `hp_watch_ambient_entity` | °C | Heating pause, data completeness, weekly evaluation |
+| Flow setpoint of the heating circuit | `hp_watch_flow_setpoint_entity` | °C | Heating pause, jumps, data completeness |
+
+**Optional for the daily check:** without one, only what the last column says is lost.
+
+| Sensor | Field | Unit | Without it |
+|---|---|---|---|
+| Flow offset | `hp_watch_offset_entity` | K | Changes are not listed. A manual change may be reported as a jump (R2) |
+| Room setpoint | `hp_watch_room_setpoint_entity` | °C | Same as for the offset |
+| Energy manager state | `hp_watch_energy_manager_entity` | – | Changes of the energy manager are not listed |
+| Room sensors | `hp_watch_rooms` | °C | No check for cold rooms (R4) |
+| Compressor starts | `hp_watch_starts_entity` | counter | No check for many starts (R3), no starts in the weekly evaluation |
+| Heating rod runtime | `hp_watch_heating_rod_entity` | h, counter | No report when the heating rod ran (R7) |
+
+**For the weekly evaluation:** it only runs if, besides the outdoor temperature, **all three** required counters are set.
+
+| Counter | Field | Unit | Needed? |
+|---|---|---|---|
+| Heat produced by the compressor | `hp_watch_thermal_entity` | Wh or kWh | **required** |
+| Electricity of the whole heat pump | `hp_watch_power_entity` | kWh | **required** |
+| Heating runtime | `hp_watch_heating_runtime_entity` | h | **required** |
+| Hot-water runtime | `hp_watch_hw_runtime_entity` | h | recommended: keeps hot-water hours out of the comparison by outdoor temperature |
+| Defrost runtime | `hp_watch_defrost_runtime_entity` | h | recommended: keeps defrost hours out of that comparison |
+| Electricity for hot water | `hp_watch_hw_power_entity` | kWh | recommended: without it, the heating electricity includes hot water |
+| Heat for hot water | `hp_watch_hw_thermal_entity` | kWh | optional: performance factor of hot water, only together with its electricity |
+| Number of defrosts | `hp_watch_defrosts_entity` | counter | optional: defrosts per week |
+| PV yield | `hp_watch_pv_entity` | kWh | optional: PV yield per day for context |
+
+### What to look for in a sensor
+
+The watch reads Home Assistant's long-term statistics. Therefore:
+
+- **Only enter `sensor` entities with statistics.** `number` and `climate` entities have none. For offset and room setpoint, use the sensor that shows the heat pump's value. *Developer tools → Statistics* shows whether a sensor has statistics.
+- **Exception, energy manager:** the normal history is enough. `sensor`, `select`, `switch` and `binary_sensor` all work.
+- **Counters that never stop counting:** for heat, electricity, runtimes, starts and defrosts, use the lifetime counter, not the daily value.
+- **Outdoor temperature:** use the measured value, not a damped or calculated one.
+
+Every sensor entered, except the energy manager, is also checked for being missing or unavailable for more than an hour (R5).
+
+**Rooms** are a list of `Name:sensor:wanted temperature`, separated by commas:
+
+```
+Living room:sensor.example_living_room:21, Bath:sensor.example_bath:22.5, Hall:sensor.example_hall
+```
+
+Use a decimal point; 5 to 35 °C is allowed. Without a temperature, the watch only checks that the sensor still delivers values.
+
+### Other settings
+
+All of them have a default and can stay as they are.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `hp_watch_enabled` | off | Switch the watch on |
+| `hp_watch_time` | `06:30` | Time of the daily check, 00:20 at the earliest |
+| `hp_watch_pause_setpoint_c` | `20` °C | Below this flow setpoint, heating counts as paused (R1) |
+| `hp_watch_pause_min_h` | `4` h | A heating pause is reported from this length (R1) |
+| `heating_limit_temp_c` | `15` °C | Heating limit (R1), in the section *Load Forecast & Bridging Plan* |
+| `hp_watch_jump_k` | `3` K | A change this large within an hour counts as a jump (R2) |
+| `hp_watch_max_starts` | `6` | More starts per day are reported (R3) |
+| `hp_watch_room_delta_k` | `1` K | How far a room may be below its wanted temperature (R4) |
+| `hp_watch_ref_start`, `hp_watch_ref_end` | empty | Reference period for the weekly evaluation (`YYYY-MM-DD`), at most 200 days |
+| `hp_watch_notify_enabled` | on | Send urgent findings to the phone |
+| `hp_watch_ntfy_server` | `https://ntfy.sh` | ntfy server |
+| `hp_watch_ntfy_topic` | empty | ntfy topic. Empty = no push |
+
+## What is checked daily
+
+| No. | Check | Reported when | Push |
+|---|---|---|---|
+| R1 | Heating pause | Flow setpoint below 20 °C although it is colder outside than the heating limit, from 4 hours. Interruptions of up to 3 hours count as one pause | yes |
+| R2 | Jump in the flow setpoint | At least 3 K within an hour without a change of offset or room setpoint | – |
+| R3 | Many starts | More than 6 compressor starts per day | – |
+| R4 | Room too cold | On average more than 1 K below the wanted temperature on 2 days in a row | yes |
+| R5 | Sensor dead | Not available for more than an hour. For outdoor temperature, flow setpoint and rooms also: no values for 24 hours | yes |
+| R6 | Setting changed | Offset, room setpoint or energy manager: only appears in the list of changes | – |
+| R7 | Heating rod ran | Runtime above 0 | yes |
+
+If a day has less than 20 hours of data, the watch only checks the sensors and marks the data as incomplete.
+
+Every finding is reported **once**. A room that stays cold or a dead sensor is reported again only after it was fine in between.
+
+## Where the results are
+
+- **Page *Devices → Heat Pump Watch*:** last check, weekly evaluation, earlier findings, changed settings.
+- **Log:** every new finding and every changed setting.
+- **Home Assistant:** `sensor.miniems_heat_pump_watch` shows the number of findings, its attribute `findings` the texts.
+- **Phone:** urgent findings (column Push) via [ntfy](https://ntfy.sh). Enter the topic under *ntfy topic* and subscribe to it in the ntfy app. The page has a button for a test push.
+
+!!! warning "The ntfy topic is like a password"
+    Anyone who knows it can read along. The messages contain room names and temperatures and pass through the server entered. Without a topic nothing is sent.
+
+## Weekly evaluation
+
+The last full week from Monday to Sunday is evaluated.
+
+- **Performance factor** = heat / electricity.
+- **By outdoor temperature:** only hours of continuous heating, without hot water and defrosting, in steps of 3 K. A row appears from 5 hours on.
+- **Comparison:** with a *Reference period*, the values at the same outdoor temperature are shown next to it. A period in which no settings were changed is a good choice.
+- **Heating electricity per day** with outdoor temperature and PV yield. The PV yield indicates how much the sun helped to heat the house.
+
+Single weeks vary with sun, airing and wind. Only a deviation that lasts for several weeks means something.

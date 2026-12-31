@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-04-07
+revision_date: 2026-12-31
 ---
 
 # Erste Schritte
@@ -14,7 +14,8 @@ revision_date: 2026-04-07
 | **PV-Überschussladen** | Erkennt PV-Überschuss und schaltet den Wechselrichter auf Solarladen um |
 | **Batterieschutz** | Blockiert das Entladen, wenn der SoC unter den konfigurierten Mindestwert fällt |
 | **Kostenverfolgung** | Verfolgt tägliche Netzkosten, PV-Einsparungen, Einspeisevergütung und Netzladekosten |
-| **HA-Sensoren** | Veröffentlicht 28 berechnete Sensoren unter `sensor.miniems_*` über eine benutzerdefinierte Integration |
+| **HA-Sensoren** | Veröffentlicht berechnete Sensoren unter `sensor.miniems_*` über eine benutzerdefinierte Integration |
+| **Wärmepumpen-Wächter** | Prüft täglich, ob die Wärmepumpe unauffällig lief (nur lesend, siehe [Wärmepumpen-Wächter](waermepumpen-waechter.md)) |
 | **Live-Dashboard** | Ingress-Panel mit automatischer Aktualisierung, Warnungsbanner und Moduswechsel-Log |
 | **Solcast-Integration** | Liest die Solcast-PV-Prognose direkt aus HA-Entitäten |
 | **Vorhersage-Fallback** | Temperaturbasierter Fallback, wenn Solcast oder historische Daten nicht verfügbar sind |
@@ -30,6 +31,8 @@ revision_date: 2026-04-07
 | Wetter-Integration mit Stundenprognose | Für die temperaturbasierte Bedarfsprognose |
 | (Optional) Leistungsmesser Wärmepumpe | z. B. Shelly 3EM – trennt Wärmepumpe und Hausgrundlast |
 | (Optional) Außentemperatursensor | Sonst wird die Temperatur aus der Wettervorhersage genommen |
+
+Welche Entitäten du eintragen musst und welche optional sind, steht unter [Welche Entitäten sind nötig?](configuration.md#welche-entitaten-sind-notig).
 
 ## Schnellstart
 

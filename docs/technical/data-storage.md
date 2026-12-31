@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-12-27
+revision_date: 2026-12-31
 ---
 
 # Datenspeicherung
@@ -156,7 +156,7 @@ und Updates überlebt.
 CREATE TABLE event_log (
     id                       INTEGER PRIMARY KEY AUTOINCREMENT,
     timestamp                TEXT NOT NULL,   -- ISO 8601 Ortszeit
-    entry_type               TEXT NOT NULL,   -- "mode_change" | "price_change"
+    entry_type               TEXT NOT NULL,   -- "mode_change" | "price_change" | "hp_watch" | "hp_watch_change" | …
     state                    TEXT NOT NULL,   -- "on" | "off" | "price_change"
     battery_kwh_freetochange REAL DEFAULT 0,
     battery_kwh_useable      REAL DEFAULT 0,
@@ -191,6 +191,18 @@ WHERE timestamp < datetime('now', '-N days')
 
 Das Aufbewahrungsfenster wird durch `event_log_retention_days` in der Konfiguration
 festgelegt (Standard: 30 Tage).
+
+---
+
+### Tabelle `kv_state`
+
+Kleiner Zustand, der Neustarts überstehen muss: `key`, `value` (JSON), `updated_at`. Der
+Wärmepumpen-Wächter (seit v4.4.0) nutzt zwei Schlüssel:
+
+| Schlüssel | Inhalt |
+|---|---|
+| `hp_watch` | letzte Prüfung, schon gemeldete Auffälligkeiten, frühere Meldungen, geänderte Einstellungen, Wochenauswertungen, noch nicht verschickte Push-Texte |
+| `hp_watch_reference` | Auswertung des Vergleichszeitraums, damit sie nicht jede Woche neu gerechnet wird |
 
 ---
 

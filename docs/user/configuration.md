@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-12-27
+revision_date: 2026-12-31
 ---
 
 # Konfiguration
@@ -21,6 +21,50 @@ Die Werte werden in `/data/config.json` gespeichert und überleben Neustarts, Up
     Das Ergebnis wird bei jedem Start nach `/data/config.json` zurückgeschrieben, sodass deine Einstellungen nie verloren gehen. Alte Feldnamen (z. B. aus Versionen vor v2.0) werden automatisch auf die aktuellen Namen migriert.
 
     Werte, die **nicht** im Formular auf der Einstellungsseite auftauchen, lassen sich über die Tabs **config.json** bzw. **options.json** im Dashboard direkt als JSON bearbeiten (siehe Abschnitt „Rohdaten-Editoren" ganz unten auf dieser Seite).
+
+---
+
+## Welche Entitäten sind nötig?
+
+Viele Felder sind mit den Namen einer Deye-Anlage vorbelegt. Heißen die Entitäten bei dir anders, trage deine ein. Die Einzelheiten zu jedem Feld stehen in den Abschnitten darunter.
+
+**Pflicht für den Betrieb.** Fehlt eine davon, steht das im Warnungsbanner.
+
+| Was | Feld | Ohne sie |
+|---|---|---|
+| Ladezustand der Batterie (%) | `battery_soc_entity` | miniEMS greift nicht ein (`Idle`) |
+| Batterieleistung (W) | `battery_power_entity` | wie beim Ladezustand, denn sie zeigt, ob dessen Wert noch aktuell ist |
+| PV-Leistung (W) | `pv_power_entity` | PV-Überschuss wird nicht erkannt |
+| Hauslast (W) | `load_power_entity` | PV-Überschuss wird nicht erkannt |
+| Netzleistung (W) | `grid_power_entity` | Netzbezug und Einspeisung fehlen in der Abrechnung |
+| Strompreis (€/kWh) | `electricity_price_entity` | kein Netzladen, keine Kosten |
+| Solcast: Rest heute, heute, morgen | `solcast_remaining_today_entity`, `solcast_today_entity`, `solcast_tomorrow_entity` | nur einfache Regeln statt Planung |
+
+**Pflicht, wenn miniEMS steuern soll.**
+
+| Funktion | Nötige Entitäten | Optional |
+|---|---|---|
+| Batterie steuern | `inverter_charge_current_entity`, `battery_discharging_current_entity`, `grid_charge_switch_entity` | `inverter_grid_charge_current_entity` (bei Deye empfohlen), `grid_export_limit_entity` |
+| Warmwasser | `boil_temp_entity`, zum Schreiben `hw_setpoint_entity` oder die Dienst-Vorlage `hw_write_service`, dazu `hw_target_entity` zur Bestätigung (mit `hw_setpoint_entity` nicht nötig) | `outdoor_temp_entity`, `heat_pump_power_entity`, `hw_compressor_entity`, `hw_workday_entity`. Siehe [Warmwasser](warmwasser.md) |
+| Heizung | `heating_offset_entity` | `heating_room_temp_entity` (Pflicht für den Vorheizplaner), `heat_pump_power_entity`, `heating_surplus_entity` |
+| E-Auto | `ev_charge_power_entity` oder `ev_plugged_entity`, zum Steuern `ev_current_entity` oder `ev_enable_entity` | `ev_soc_entity`, `ev_status_entity`, `ev_phases_entity` und die Helfer für Modus, Ziel und Abfahrt |
+| Hauptsicherung | drei `phase_current_entities` und der Nennstrom `fuse_rated_a` | `phase_power_entities`, `grid_dimming_entity` |
+| Wärmepumpen-Wächter (liest nur) | `hp_watch_ambient_entity`, `hp_watch_flow_setpoint_entity` | alle anderen. Siehe [Wärmepumpen-Wächter](waermepumpen-waechter.md#welche-sensoren) |
+
+**Empfohlen, aber nicht nötig.**
+
+| Was | Feld | Was es bringt |
+|---|---|---|
+| Gesamtzähler für Bezug, Einspeisung, Verbrauch (kWh) | `grid_import_total_entity`, `feed_in_total_entity`, `load_consumption_total_entity` | genaue Tageswerte, auch nach einem Neustart |
+| Tageszähler dafür (kWh) | `grid_import_energy_entity`, `feed_in_energy_entity`, `load_consumption_entity` | Ersatz für fehlende Gesamtzähler |
+| Batteriespannung (V) | `battery_voltage_entity` | Schätzung der Ladeleistung für Ladeplan und PV-Strategie |
+| Wetter | `weather_entity` | Temperaturprognose für die Bedarfsprognose |
+| Außentemperatur (°C), gemessen | `outdoor_temp_entity` | genauere Bedarfsprognose |
+| Leistung der Wärmepumpe (W) | `heat_pump_power_entity` | trennt Wärmepumpe und Haushalt |
+| Letzter Solcast-Abruf | `solcast_last_fetch_entity` | erkennt veraltete Prognosen |
+| Einspeisepreis (€/kWh) | `feed_in_price_entity` | erkennt unvergütete Einspeisung |
+
+Funktionen, die du nicht nutzt, brauchen keine Entitäten. Die Zusatzsensoren für Wirkungsgrad und ROI stehen unter [Erweiterte Sensoren](#erweiterte-sensoren-fur-bilanzbasierte-kostenberechnung).
 
 ---
 
@@ -82,7 +126,7 @@ Zum Erstellen: **HA → Profil → Langlebige Zugriffstoken → Token erstellen*
 | `fix_price` | `0.30` | Festtarif für den Vergleichssensor „Kosten zum Festpreis" |
 
 !!! info "Tariflogik"
-    Drei Tarife klassifizieren den Verbrauch jedes Ticks für den Abschnitt [Tarifnutzung](dashboard.md#tarifnutzung) im Dashboard und die sechs `sensor.miniems_*kwh*rate`-HA-Sensoren:
+    Drei Tarife klassifizieren den Verbrauch jedes Ticks für den Abschnitt [Tarifnutzung](sensors.md#tarifnutzung) im Dashboard und die sechs `sensor.miniems_*kwh*rate`-HA-Sensoren:
 
     | Tarif | Bedingung |
     |---|---|
@@ -466,6 +510,15 @@ Datensammlung und Steuerung der Warmwasserbereitung haben eine eigene Seite:
 [Wärmepumpe: Warmwasser-Steuerung](warmwasser.md). Dort stehen alle Einstellungen der
 Abschnitte *Heat Pump / Hot Water* und *Hot Water Control* sowie die Einrichtung für die
 Lambda-Wärmepumpe.
+
+---
+
+## Wärmepumpen-Wächter (seit v4.4.0)
+
+Prüft einmal am Tag, ob die Wärmepumpe am Vortag unauffällig lief, und liest dabei nur.
+Pflicht sind zwei Sensoren: Außentemperatur (`hp_watch_ambient_entity`) und Vorlauf-Soll
+(`hp_watch_flow_setpoint_entity`). Alle weiteren sind optional. Welche das sind und was ohne
+sie entfällt, steht auf der eigenen Seite: [Wärmepumpen-Wächter](waermepumpen-waechter.md).
 
 ---
 

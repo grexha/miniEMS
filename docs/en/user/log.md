@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-04-07
+revision_date: 2026-12-31
 ---
 
 # Event Log
@@ -24,7 +24,7 @@ At the top of the page a live summary bar always shows the current system state:
 
 ## Event Table
 
-Below the summary bar the event table lists up to the **last 100 events**, newest first. Two types of events appear in the same chronological stream:
+Below the summary bar the event table lists up to the **last 100 events**, newest first. Several types of events appear in the same chronological stream:
 
 ### Mode Change Events
 
@@ -51,6 +51,10 @@ Recorded every time the electricity price sensor reports a new value that differ
 | Free (kWh) | Battery free-to-charge headroom at the time |
 | Useable (kWh) | Battery useable energy at the time |
 | Pred. Load (kWh) | Predicted daily load at the time |
+
+### Heat Pump Watch (since v4.4.0)
+
+Only with the [Heat Pump Watch](heat-pump-watch.md) switched on: one line per new finding and per changed setting (offset, room setpoint, energy manager), with a text instead of numbers.
 
 !!! tip "Reading the log"
     Look for a **€ Price Change** entry just before a **▲ ON** entry — that is the price drop that crossed the cheap-rate threshold and triggered grid charging. Similarly, a price increase followed by a **▼ OFF** entry explains why charging stopped.

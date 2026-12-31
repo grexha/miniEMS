@@ -61,6 +61,10 @@ Unter **Einstellungen** die Abschnitte durchgehen. Wichtig sind:
 | Battery Control | Stellglieder des Wechselrichters (Ströme, Netzlade-Schalter) |
 | Load Forecast & Bridging Plan | Stündliche Bedarfsprognose, Wärmepumpe, Tarifquelle |
 | Solcast PV Forecast | Prognose-Entities (erforderlich) |
+| Heat Pump Watch | Wärmepumpen-Wächter, optional. Nötig sind nur Außentemperatur und Vorlauf-Soll |
+
+Welche Entities Pflicht und welche optional sind, zeigt die Übersicht
+[Welche Entitäten sind nötig?](https://github.com/grexha/miniEMS/blob/main/docs/user/configuration.md#welche-entitäten-sind-nötig)
 
 Das Dashboard zeigt oben ein Warnband, wenn eine Entity fehlt, nicht verfügbar
 oder veraltet ist. Es sollte leer sein, bevor es weitergeht.
@@ -141,8 +145,9 @@ Die vollständige Liste steht in der
 - [Kosten & Einsparungen](https://github.com/grexha/miniEMS/blob/main/docs/user/costs.md) — jeder Wert mit Rechenweg
 - [Berechnungen](https://github.com/grexha/miniEMS/blob/main/docs/technical/calculations.md) — die Formeln dahinter
 - [Konfigurationsreferenz](https://github.com/grexha/miniEMS/blob/main/docs/user/configuration.md) — alle Felder
+- [Wärmepumpen-Wächter](https://github.com/grexha/miniEMS/blob/main/docs/user/waermepumpen-waechter.md) — Sensoren, Prüfungen, Wochenauswertung
 - [CHANGELOG](https://github.com/grexha/miniEMS/blob/main/miniems/CHANGELOG.md) — Änderungen je Version
 
 ---
 
-Zuletzt aktualisiert: 2026-08-28 (v2.5.0)
+Zuletzt aktualisiert: 2026-12-31 (v4.4.0)

@@ -1,10 +1,10 @@
 ---
-revision_date: 2026-08-19
+revision_date: 2026-12-31
 ---
 
 # HA Sensor Reference
 
-miniEMS exposes **28 native Home Assistant sensors** via the custom integration bundled in
+miniEMS exposes native Home Assistant sensors via the custom integration bundled in
 `miniems/rootfs/usr/bin/integration/`. The integration polls `/api/status` every
 30 seconds and registers all sensors under a single **miniEMS** device.
 
@@ -191,6 +191,14 @@ The `/api/status` response includes a `prediction_source` field (not a HA sensor
 
 ---
 
+## Heat Pump Watch
+
+| Entity ID | Key | Device Class | Description |
+|---|---|---|---|
+| `sensor.miniems_heat_pump_watch` | `hp_watch` (nested) | – | Since v4.4.0: number of findings of the last check (`hp_watch.count`). Subclass `MiniEMSHeatPumpWatchSensor`. Attributes: `findings`, `day`, `data_complete`, `checked_at`, `error`. |
+
+---
+
 ## Sensor Count Summary
 
 | Category | Count |
@@ -205,7 +213,8 @@ The `/api/status` response includes a `prediction_source` field (not a HA sensor
 | Yearly totals | 3 |
 | Predictions | 2 |
 | Inverter control | 1 |
-| **Total** | **29** |
+| Heat pump watch | 1 |
+| **Total** | **30** |
 
 ---
 

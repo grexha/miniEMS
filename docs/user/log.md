@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-04-07
+revision_date: 2026-12-31
 ---
 
 # Ereignislog
@@ -24,7 +24,7 @@ Am oberen Rand der Seite zeigt eine Live-Zusammenfassungsleiste immer den aktuel
 
 ## Ereignistabelle
 
-Unterhalb der Zusammenfassungsleiste listet die Ereignistabelle bis zu den **letzten 100 Ereignissen**, neueste zuerst. Zwei Arten von Ereignissen erscheinen im selben chronologischen Strom:
+Unterhalb der Zusammenfassungsleiste listet die Ereignistabelle bis zu den **letzten 100 Ereignissen**, neueste zuerst. Mehrere Arten von Ereignissen erscheinen im selben chronologischen Strom:
 
 ### Moduswechsel-Ereignisse
 
@@ -51,6 +51,10 @@ Werden aufgezeichnet, wenn der Strompreissensor einen neuen Wert meldet, der sic
 | Frei (kWh) | Verfügbarer Batteriefreiraum zum Zeitpunkt |
 | Nutzbar (kWh) | Nutzbare Batterieenergie zum Zeitpunkt |
 | Vorher. Last (kWh) | Vorhergesagte Tageslast zum Zeitpunkt |
+
+### Wärmepumpen-Wächter (seit v4.4.0)
+
+Nur mit eingeschaltetem [Wärmepumpen-Wächter](waermepumpen-waechter.md): eine Zeile je neuer Auffälligkeit und je geänderter Einstellung (Offset, Raumsoll, E-Manager), jeweils mit Text statt Zahlenwerten.
 
 !!! tip "Das Log lesen"
     Suche nach einem **€ Price Change**-Eintrag kurz vor einem **▲ ON**-Eintrag — das ist der Preisabfall, der den Günstigkeitsschwellenwert unterschritten und das Netzladen ausgelöst hat. Ähnlich erklärt ein Preisanstieg gefolgt von einem **▼ OFF**-Eintrag, warum das Laden gestoppt hat.
@@ -81,4 +85,4 @@ Die Seite fragt `/api/status` alle **5 Sekunden** ab und rendert die Tabelle neu
 
 Preisänderungen werden nur aufgezeichnet, wenn der Preis *sich vom zuletzt beobachteten Wert unterscheidet*. Der allererste Messwert nach dem Start wird nicht als Änderung protokolliert; nachfolgende Messwerte werden mit dem laufenden Wert verglichen.
 
-Das Datenbankschema der Tabelle `event_log` findest du unter [Datenspeicherung](../technical/data-storage.md#event_log-table).
+Das Datenbankschema der Tabelle `event_log` findest du unter [Datenspeicherung](../technical/data-storage.md#tabelle-event_log).

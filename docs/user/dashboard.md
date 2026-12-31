@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-04-07
+revision_date: 2026-12-31
 ---
 
 # Dashboard & UI
@@ -14,7 +14,7 @@ Seit v4.2.0 gibt es fünf Hauptreiter. Darunter liegen die bisherigen Seiten:
 |---|---|---|
 | **Jetzt** | `/` | Live-Status mit Klartext-Satz zur aktuellen Entscheidung, nächste Aktion, Kurzstatus der Verbraucher, Kosten, Batterie, Solcast |
 | **Plan** | `/plan` | Alle Pläne auf einer Zeitachse (Akku, Netzladen, Warmwasser, E-Auto, Heizung, mit Preis und PV im Hintergrund), Grundlage der Pläne, Übersteuerung mit Ablaufzeit, Plan-Treue |
-| **Geräte** | `/consumers` | Warmwasser, Heizung, E-Auto, Hauptsicherung, Startempfehlungen. Unterseite **Wärmepumpe** (`/heatpump`) |
+| **Geräte** | `/consumers` | Warmwasser, Heizung, E-Auto, Hauptsicherung, Startempfehlungen. Unterseiten **Wärmepumpe** (`/heatpump`) und **Wärmepumpen-Wächter** (`/hpwatch`) |
 | **Kosten** | `/costs` | Ersparnis gegen einen Haushalt ohne PV und Akku (7 Tage, Monat, je Tag), Tageswerte |
 | **System** | `/system` | Steuerungszustand, Meldungen, Warnungen. Unterseiten **Einstellungen**, **Protokoll**, **Datenbank**, **Geräteerkennung**, **config.json**, **options.json** |
 

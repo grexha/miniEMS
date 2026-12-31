@@ -1,10 +1,10 @@
 ---
-revision_date: 2026-12-27
+revision_date: 2026-12-31
 ---
 
 # Home-Assistant-Sensoren
 
-miniEMS registriert **bis zu 34 Sensoren** in Home Assistant über die mitgelieferte benutzerdefinierte Integration.
+miniEMS registriert **bis zu 53 Sensoren** (dazu je Gerät der Startempfehlung einen) in Home Assistant über die mitgelieferte benutzerdefinierte Integration.
 Alle Entitäts-IDs verwenden das Präfix `sensor.miniems_`. Die Integration fragt `/api/status`
 alle 30 s ab und registriert alle Entitäten unter dem **miniEMS**-Gerät mit Langzeit-
 statistik-Unterstützung.
@@ -185,6 +185,14 @@ action: miniems.hot_water_adhoc
 data:
   action: start
 ```
+
+---
+
+## Wärmepumpen-Wächter (seit v4.4.0)
+
+| Entität | Zustand | Beschreibung |
+|---|---|---|
+| `sensor.miniems_heat_pump_watch` | Zahl der Auffälligkeiten | Ergebnis der letzten täglichen Prüfung, 0 = alles in Ordnung. Attribute: `findings` (Texte), `day` (geprüfter Tag), `data_complete`, `checked_at`, `error`. Einrichtung: [Wärmepumpen-Wächter](waermepumpen-waechter.md). |
 
 ---
 

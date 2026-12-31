@@ -1,5 +1,5 @@
 ---
-revision_date: 2026-08-19
+revision_date: 2026-12-31
 ---
 
 # Architecture
@@ -52,6 +52,11 @@ asyncio.gather(
 
 `_ems_task` waits on `ws_client.wait_ready()` (an `asyncio.Event`) before
 starting, preventing the EMS from running on stale/empty state.
+
+With `hp_watch_enabled` on, a fourth task `hp_watch` is added (`HeatPumpWatcher.loop()`, since
+v4.4.0). Once a day it checks the previous day from HA's long-term statistics. It runs apart from
+the EMS loop so that a slow recorder query cannot delay a decision, and it gets no access to HA
+services: it can only read.
 
 ## Sub-system Wiring (per tick)
 
