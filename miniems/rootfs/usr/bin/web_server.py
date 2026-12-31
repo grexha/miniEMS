@@ -28,6 +28,7 @@ from device_profile import load_profiles
 from device_registry import RegistrySnapshot
 from device_resolver import profile_status, resolve_class
 from energy_dashboard import parse_energy_prefs
+from heat_pump_compare import DEFAULT_DAYS
 from heat_pump_review import ReviewError
 from heat_pump_watcher import parse_day
 from ha_entities import candidates as entity_candidates, entity_fields, validate as validate_entities
@@ -434,7 +435,9 @@ def create_app(
     async def api_hp_watch_post(request: Request) -> JSONResponse:
         """{"action": "run"} checks yesterday now, {"action": "test_push"} sends
         a test message, {"action": "review", "from": …, "to": …} checks a past
-        period in the background, {"action": "review_cancel"} stops that."""
+        period in the background, {"action": "review_cancel"} stops that.
+        {"action": "compare", "day": …, "days": 14} compares the days before a
+        change with those after it."""
         if hp_watch is None or not hp_watch.enabled or not hp_watch.configured:
             return JSONResponse({"error": "heat pump watch is off or not configured"},
                                 status_code=409)
@@ -466,8 +469,20 @@ def create_app(
         if action == "review_cancel":
             await hp_watch.review.cancel()
             return JSONResponse(hp_watch.review.status())
-        return JSONResponse({"error": "action must be 'run', 'test_push', 'review' or "
-                                      "'review_cancel'"}, status_code=400)
+        if action == "compare":
+            day, days = parse_day(str(body.get("day") or "")), body.get("days", DEFAULT_DAYS)
+            if day is None or not isinstance(days, int) or isinstance(days, bool):
+                return JSONResponse({"error": "day must be a date (YYYY-MM-DD), days a whole number"},
+                                    status_code=400)
+            try:
+                return JSONResponse(await hp_watch.compare_change(day, days, datetime.now().astimezone()))
+            except ValueError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=400)
+            except Exception as exc:
+                _LOGGER.warning("Heat pump watch: comparison failed: %s", exc)
+                return JSONResponse({"error": f"comparison failed: {exc}"}, status_code=502)
+        return JSONResponse({"error": "action must be 'run', 'test_push', 'review', "
+                                      "'review_cancel' or 'compare'"}, status_code=400)
 
     # ── C7: entity picker ──────────────────────────────────────────────
 
@@ -682,7 +697,9 @@ def create_app(
         if entities is not None and not body.get("_force"):
             states = await entities.states()
             if states is not None:
-                problems = validate_entities(body, states)
+                # The watch's switch is not part of the form (see control_mode).
+                watch_on = config.hp_watch_enabled if config is not None else False
+                problems = validate_entities({"hp_watch_enabled": watch_on, **body}, states)
                 if problems:
                     return JSONResponse({"error": "invalid entities", "problems": problems},
                                         status_code=422)
@@ -729,6 +746,7 @@ def create_app(
             "ev_live": bool(c.ev_control_enabled and not c.ev_control_simulation),
             "heating_live": bool(c.heating_control_enabled and not c.heating_control_simulation),
             "history_backfill": bool(c.history_backfill_enabled),
+            "hp_watch": bool(c.hp_watch_enabled),
             "charge_priority": c.charge_priority,
         }
 
@@ -779,6 +797,8 @@ def create_app(
         if "history_backfill" in body:
             updates["history_backfill_enabled"] = _coerce(
                 "history_backfill_enabled", body["history_backfill"])
+        if "hp_watch" in body:
+            updates["hp_watch_enabled"] = _coerce("hp_watch_enabled", body["hp_watch"])
         if not updates:
             return JSONResponse({"error": "nothing to change"}, status_code=400)
 
@@ -816,9 +836,12 @@ def create_app(
             for key, value in updates.items():
                 setattr(config, key, value)
             # Simulated writes count as confirmed without being sent – start fresh.
-            for ctrl in (inverter, hot_water, ev, heating):
+            # The watch only reads: switching it must not touch any device.
+            for ctrl in (inverter, hot_water, ev, heating) if updates.keys() - {"hp_watch_enabled"} else ():
                 if ctrl is not None:
                     ctrl.reset_write_state()
+            if hp_watch is not None and not config.hp_watch_enabled:
+                await hp_watch.review.cancel()
 
             after = _control_mode()
             _LOGGER.info("Control mode switched: battery %s, hot water %s",

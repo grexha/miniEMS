@@ -31,13 +31,21 @@ UNAVAILABLE_AFTER = timedelta(hours=1)
 PURE_HEATING_RUNTIME_H = 0.95
 TEMP_CLASS_K = 3
 MIN_HOURS_PER_CLASS = 5
+# R8: what is usual comes from the days before, or from the reference period.
+BASELINE_DAYS = 28
+MIN_BASELINE_DAYS = 10
+# Not judged further than this outside the temperatures the baseline has seen:
+# in hard frost the consumption rises faster than the line.
+BASELINE_MARGIN_K = 2.0
+# Besides excess_pct, the excess must be this many times the usual scatter.
+EXCESS_SPREADS = 1.5
 
 _UNAVAILABLE = ("unavailable", "unknown", "", None)
 
 # Conditions that last: reported once, again only after they were gone.
-PERSISTENT_RULES = frozenset({"R4", "R5"})
+PERSISTENT_RULES = frozenset({"R4", "R5", "R8"})
 # Pushed at once; everything else only shows up on the page.
-URGENT_RULES = frozenset({"R1", "R4", "R5", "R7"})
+URGENT_RULES = frozenset({"R1", "R4", "R5", "R7", "R8"})
 
 
 @dataclass(frozen=True)
@@ -55,6 +63,7 @@ class Limits:
     jump_k: float = 3.0
     max_starts: int = 6
     room_delta_k: float = 1.0
+    excess_pct: float = 20.0
 
 
 @dataclass(frozen=True)
@@ -362,6 +371,124 @@ def find_changes(history: list[dict[str, Any]], what: str, day: date) -> list[Ch
     return out
 
 
+# ── R8 – more electricity than usual ─────────────────────────────────────────
+
+@dataclass(frozen=True)
+class DayEnergy:
+    ambient_c: float
+    kwh: float
+
+
+@dataclass(frozen=True)
+class Baseline:
+    """Energy per day over the outdoor temperature, as a straight line."""
+    base_kwh: float
+    per_k_kwh: float
+    spread: float
+    coldest_c: float
+    warmest_c: float
+    days: int
+    heating_limit_c: float
+
+    def expected(self, ambient_c: float) -> float | None:
+        """None where the line says nothing."""
+        if (ambient_c >= self.heating_limit_c
+                or not self.coldest_c - BASELINE_MARGIN_K <= ambient_c <= self.warmest_c + BASELINE_MARGIN_K):
+            return None
+        return max(0.0, self.base_kwh + self.per_k_kwh * ambient_c)
+
+
+@dataclass(frozen=True)
+class Consumption:
+    """Heating electricity of a day against what is usual at its temperature."""
+    ambient_c: float
+    kwh: float
+    expected_kwh: float
+    limit_kwh: float
+
+    @property
+    def excess(self) -> bool:
+        return self.kwh > self.limit_kwh
+
+
+def _net_kwh(rows: list[Row], plus: str, minus: str) -> float | None:
+    """``plus`` without ``minus``; None if an hour is missing, because the
+    counter then catches up later and the day would look too low or too high."""
+    needed = [plus, minus] if any(minus in r for r in rows) else [plus]
+    if any(_get(r, role, "change") is None for r in rows for role in needed):
+        return None
+    return _sum(rows, plus) - _sum(rows, minus)
+
+
+def daily_energy(hours: Hours, plus: str = "power", minus: str = "hw_power") -> dict[date, DayEnergy]:
+    """Complete days only."""
+    days: dict[date, list[Row]] = {}
+    for ts, row in hours.items():
+        days.setdefault(ts.date(), []).append(row)
+    out = {}
+    for d, rows in days.items():
+        ambient = [a for r in rows if (a := _get(r, "ambient")) is not None]
+        kwh = _net_kwh(rows, plus, minus)
+        if kwh is not None and len(rows) >= hours_in_day(d) and len(ambient) >= MIN_HOURS_PER_DAY:
+            out[d] = DayEnergy(sum(ambient) / len(ambient), kwh)
+    return out
+
+
+def baseline(days: Iterable[DayEnergy], limits: Limits,
+             min_days: int = MIN_BASELINE_DAYS) -> Baseline | None:
+    points = [(d.ambient_c, d.kwh) for d in days if d.ambient_c < limits.heating_limit_c]
+    line = _line(points) if len(points) >= min_days else None
+    if line is None:
+        return None
+    temps = [t for t, _ in points]
+    return Baseline(line["base_kwh"], line["per_k_kwh"], line["spread_kwh"],
+                    min(temps), max(temps), len(points), limits.heating_limit_c)
+
+
+def reference_energy(daily: list[dict[str, Any]]) -> dict[date, DayEnergy]:
+    """The days of an evaluated period (evaluate_period), without those with gaps."""
+    return {date.fromisoformat(d["day"]): DayEnergy(d["ambient_c"], d["heating_kwh"])
+            for d in daily if d["ambient_c"] is not None and not d.get("gap")}
+
+
+def consumption(days: dict[date, DayEnergy], day: date, reference: dict[date, DayEnergy],
+                limits: Limits) -> list[Consumption] | None:
+    """The day before and ``day``; None if they cannot be judged. Neither of
+    them is part of what they are compared with."""
+    pair = [day - timedelta(days=1), day]
+    if any(d not in days for d in pair):
+        return None
+    base = baseline((e for d, e in reference.items() if d not in pair), limits)
+    if base is None:
+        first = pair[0] - timedelta(days=BASELINE_DAYS)
+        base = baseline((e for d, e in days.items() if first <= d < pair[0]), limits)
+    if base is None:
+        return None
+    out = []
+    for d in pair:
+        e = base.expected(days[d].ambient_c)
+        if e is None:
+            return None
+        out.append(Consumption(days[d].ambient_c, days[d].kwh, e,
+                               e + max(e * limits.excess_pct / 100, EXCESS_SPREADS * base.spread)))
+    return out
+
+
+def check_consumption(judged: list[Consumption] | None) -> list[Finding]:
+    if not judged or not all(c.excess for c in judged):
+        return []
+    c = judged[-1]
+    (k_de, k_en), (e_de, e_en), (t_de, t_en) = _num(c.kwh), _num(c.expected_kwh), _num(c.ambient_c)
+    return [Finding(
+        "R8", "R8:power",
+        f"Die Heizung braucht seit mindestens 2 Tagen mehr Strom als üblich: {k_de} kWh am Tag "
+        f"statt etwa {e_de} kWh bei {t_de} °C",
+        f"Heating has used more electricity than usual for at least 2 days: {k_en} kWh per day "
+        f"instead of about {e_en} kWh at {t_en} °C",
+        {"kwh": round(c.kwh, 1), "expected_kwh": round(c.expected_kwh, 1),
+         "ambient_c": round(c.ambient_c, 1)})]
+
+
 # ── Daily check ──────────────────────────────────────────────────────────────
 
 def check_day(hours: Hours, day: date, rooms: list[Room], limits: Limits,
@@ -452,6 +579,7 @@ def evaluate_period(hours: Hours, first: date, last: date, limits: Limits) -> di
             "ambient_c": round(sum(amb) / len(amb), 1) if amb else None,
             "heating_kwh": round(_sum(rs, "power") - _sum(rs, "hw_power"), 2),
             "pv_kwh": round(_sum(rs, "pv"), 1) if any("pv" in r for r in rs) else None,
+            "gap": _net_kwh(rs, "power", "hw_power") is None,
         })
     known = [d for d in daily if d["ambient_c"] is not None]
     return {

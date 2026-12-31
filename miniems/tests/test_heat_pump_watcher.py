@@ -1,4 +1,5 @@
 """heat_pump_watcher.py: daily run, once-only reporting, ntfy, API. Invented data."""
+import json
 from datetime import datetime, timedelta
 
 import pytest
@@ -66,7 +67,7 @@ async def make(tmp_path, monkeypatch, make_config):
 
     async def states():
         return [{"entity_id": e, "state": "1", "last_reported": datetime.now().astimezone().isoformat()}
-                for e in ("sensor.out", "sensor.flow", "sensor.offset", "sensor.room")]
+                for e in ("sensor.out", "sensor.flow", "sensor.offset", "sensor.room", "sensor.power")]
 
     def _make(**cfg):
         # No default entities: each test names the ones it needs.
@@ -275,3 +276,53 @@ def test_watcher_cannot_write_to_ha():
     for mod in (heat_pump_watch, heat_pump_watcher):
         src = open(mod.__file__, encoding="utf-8").read()
         assert "HAServiceCaller" not in src and "call_service" not in src and "/services" not in src
+
+
+class TestSwitch:
+    """The switch in "Control Mode" works at once, in both directions."""
+
+    async def test_loop_follows_the_switch(self, make, monkeypatch):
+        watcher = make(hp_watch_enabled=False)
+        ticks = []
+
+        async def tick(now):
+            ticks.append(now)
+
+        class Stop(Exception):
+            pass
+
+        async def sleep(_):
+            sleeps.append(1)
+            if len(sleeps) == 2:
+                watcher._cfg.hp_watch_enabled = True
+            if len(sleeps) == 4:
+                watcher._cfg.hp_watch_enabled = False
+            if len(sleeps) == 6:
+                raise Stop
+
+        sleeps = []
+        watcher.tick = tick
+        monkeypatch.setattr("heat_pump_watcher.asyncio.sleep", sleep)
+        with pytest.raises(Stop):
+            await watcher.loop()
+        assert len(ticks) == 2
+
+    async def test_api_switches_saves_and_leaves_devices_alone(self, make, monkeypatch, tmp_path):
+        file = tmp_path / "config.json"
+        file.write_text('{"battery_min_soc": 20}')
+        monkeypatch.setattr("web_server.CONFIG_FILE", str(file))
+
+        class Device:
+            resets = 0
+
+            def reset_write_state(self):
+                self.resets += 1
+
+        watcher, inv = make(hp_watch_enabled=False), Device()
+        c = TestClient(create_app({"mode": "Idle"}, watcher._cfg, store=None, hp_watch=watcher, inverter=inv))
+        assert c.get("/api/control_mode").json()["hp_watch"] is False
+        assert c.post("/api/control_mode", json={"hp_watch": True}).json()["hp_watch"] is True
+        assert watcher.enabled and "hp_watch" in c.get("/api/status").json()
+        assert json.loads(file.read_text()) == {"battery_min_soc": 20, "hp_watch_enabled": True}
+        assert c.post("/api/control_mode", json={"hp_watch": False}).json()["hp_watch"] is False
+        assert not watcher.enabled and inv.resets == 0

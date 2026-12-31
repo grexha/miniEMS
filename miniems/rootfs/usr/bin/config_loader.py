@@ -496,6 +496,7 @@ class Config:
     hp_watch_jump_k: float = 3.0
     hp_watch_max_starts: int = 6
     hp_watch_room_delta_k: float = 1.0
+    hp_watch_excess_pct: float = 20.0
     # Weekly evaluation: lifetime counters.
     hp_watch_thermal_entity: str = "sensor.eu08l_hp1_compressor_thermal_energy_output_accumulated"
     # No default: the integration only knows the compressor's own consumption,
@@ -778,6 +779,7 @@ def _validate(cfg: "Config") -> None:
         ("hp_watch_jump_k", 0.5, 20.0),
         ("hp_watch_max_starts", 1, 200),
         ("hp_watch_room_delta_k", 0.1, 10.0),
+        ("hp_watch_excess_pct", 5.0, 200.0),
     )
     for name, lo, hi in clamps:
         value = getattr(cfg, name)

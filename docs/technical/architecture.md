@@ -54,8 +54,8 @@ asyncio.gather(
 er startet. Dadurch wird verhindert, dass der EMS mit veralteten oder leeren
 Zustandsdaten läuft.
 
-Ist `hp_watch_enabled` an, kommt ein vierter Task `hp_watch` dazu (`HeatPumpWatcher.loop()`,
-seit v4.4.0). Er prüft einmal am Tag den Vortag aus der HA-Langzeitstatistik. Er läuft getrennt
+Ein vierter Task ist `hp_watch` (`HeatPumpWatcher.loop()`, seit v4.4.0). Er läuft immer, tut aber
+nichts, solange `hp_watch_enabled` aus ist. So wirkt der Schalter ohne Neustart (seit v4.6.0). Er prüft einmal am Tag den Vortag aus der HA-Langzeitstatistik. Er läuft getrennt
 vom EMS-Loop, damit eine langsame Recorder-Abfrage keine Entscheidung verzögert, und bekommt
 keinen Zugriff auf HA-Dienste: Er kann nur lesen.
 

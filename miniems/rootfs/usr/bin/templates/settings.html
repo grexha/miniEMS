@@ -33,7 +33,7 @@
       'grid_charge_stretch_enabled',
       'fuse_guard_enabled', 'ev_control_enabled', 'ev_control_simulation',
       'heating_control_enabled', 'heating_control_simulation', 'heating_room_control_enabled',
-      'hp_watch_enabled', 'hp_watch_notify_enabled'
+      'hp_watch_notify_enabled'
     ]);
     const INT_FIELDS = new Set([
       'battery_min_soc', 'battery_max_soc', 'pv_surplus_threshold_w',
@@ -73,7 +73,7 @@
       'heating_offset_up_k', 'heating_offset_down_k', 'heating_compressor_max_w',
       'heating_cop_drop_pct_per_k', 'heating_sun_kwh', 'heating_comfort_min_c',
       'heating_room_setpoint_c',
-      'hp_watch_pause_setpoint_c', 'hp_watch_jump_k', 'hp_watch_room_delta_k',
+      'hp_watch_pause_setpoint_c', 'hp_watch_jump_k', 'hp_watch_room_delta_k', 'hp_watch_excess_pct',
     ]);
 
     const SECTIONS = [
@@ -344,7 +344,6 @@
       {
         id: 'hp_watch',
         fields: [
-          { key: 'hp_watch_enabled' },
           { key: 'hp_watch_time' },
           { key: 'hp_watch_ambient_entity' },
           { key: 'hp_watch_flow_setpoint_entity' },
@@ -359,6 +358,7 @@
           { key: 'hp_watch_jump_k' },
           { key: 'hp_watch_max_starts' },
           { key: 'hp_watch_room_delta_k' },
+          { key: 'hp_watch_excess_pct' },
           { key: 'hp_watch_thermal_entity' },
           { key: 'hp_watch_power_entity' },
           { key: 'hp_watch_hw_thermal_entity' },
@@ -451,6 +451,7 @@
       { id: 'heating_control', fields: ['heating_control_enabled'] },
       { id: 'history_backfill',
         fields: ['history_backfill_enabled'] },
+      { id: 'hp_watch', fields: ['hp_watch_enabled'] },
     ];
     let modeBusy = false;
 

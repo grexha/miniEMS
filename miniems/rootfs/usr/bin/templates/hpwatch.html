@@ -21,6 +21,17 @@
     <button class="btn-secondary" id="btn-push"></button>
     <span id="watch-msg" class="save-msg"></span>
   </p>
+  <div id="compare" hidden>
+    <p class="section-title" id="cp-title"></p>
+    <p class="muted" id="cp-hint"></p>
+    <p>
+      <label><span id="cp-day-l"></span> <input class="field-input" type="date" id="cp-day" style="width:auto"></label>
+      <label><span id="cp-days-l"></span> <input class="field-input" type="number" id="cp-days" min="3" max="60" value="14" style="width:5rem"></label>
+      <button class="btn-secondary" id="cp-start"></button>
+      <span id="cp-msg" class="save-msg"></span>
+    </p>
+    <div id="cp-result"></div>
+  </div>
   <div id="review" hidden>
     <p class="section-title" id="rv-title"></p>
     <p class="muted" id="rv-hint"></p>
@@ -54,7 +65,9 @@
       const incomplete = d.complete ? '' : `<div class="warn-item">${L('Daten unvollständig: weniger als 20 Stunden. Nur die Fühler wurden geprüft.', 'Data incomplete: fewer than 20 hours. Only the sensors were checked.')}</div>`;
       const list = d.findings.map((f) => `<div class="warn-item">${text(f)}</div>`).join('');
       const fine = d.complete && !d.findings.length ? `<p>✓ ${L('Keine Auffälligkeiten.', 'Nothing unusual.')}</p>` : '';
-      return head + incomplete + list + fine;
+      const e = d.consumption;
+      const energy = e ? `<p class="muted">${L('Heizstrom', 'Heating electricity')}: ${P.num(e.kwh)} kWh, ${L('üblich bei', 'usual at')} ${P.num(e.ambient_c)} °C: ${L('etwa', 'about')} ${P.num(e.expected_kwh)} kWh</p>` : '';
+      return head + incomplete + list + fine + energy;
     }
 
     function week(w) {
@@ -82,7 +95,8 @@
     }
 
     const RULES = { R1: L('Heizpause', 'Heating pause'), R2: L('Sprung im Vorlauf-Soll', 'Jump in the flow setpoint'),
-      R3: L('Viele Starts', 'Many starts'), R4: L('Raum zu kalt', 'Room too cold'), R7: L('Heizstab lief', 'Heating rod ran') };
+      R3: L('Viele Starts', 'Many starts'), R4: L('Raum zu kalt', 'Room too cold'), R7: L('Heizstab lief', 'Heating rod ran'),
+      R8: L('Mehr Strom als üblich', 'More electricity than usual') };
     let reviewTimer = null, reviewWasRunning = false;
 
     function review(r) {
@@ -111,6 +125,7 @@
 
     function render(d) {
       if (!d.enabled || !d.configured) {
+        for (const id of ['watch-actions', 'review', 'compare']) document.getElementById(id).hidden = true;
         document.getElementById('page').innerHTML = `<p>${!d.enabled
           ? L('Der Wärmepumpen-Wächter ist ausgeschaltet.', 'The heat pump watch is switched off.')
           : L('Es fehlen Außentemperatur oder Vorlauf-Soll.', 'Outdoor temperature or flow setpoint is missing.')}
@@ -119,6 +134,7 @@
       }
       document.getElementById('watch-actions').hidden = false;
       document.getElementById('review').hidden = false;
+      document.getElementById('compare').hidden = false;
       review(d.review);
       document.getElementById('btn-push').hidden = !(d.notify.enabled && d.notify.topic_set);
       const weeks = d.weeks || [];
@@ -133,8 +149,44 @@
         ${d.history.length ? `<p class="section-title">${L('Gemeldete Auffälligkeiten', 'Reported findings')}</p>` + table(
           [L('Tag', 'Day'), L('Auffälligkeit', 'Finding')], d.history.map((f) => [day(f.day), text(f)])) : ''}
         ${d.changes.length ? `<p class="section-title">${L('Geänderte Einstellungen', 'Changed settings')}</p>` + table(
-          [L('Zeit', 'Time'), L('Was', 'What'), L('Alt', 'Old'), L('Neu', 'New')],
-          d.changes.map((c) => [at(c.ts), NAMES[c.what] || esc(c.what), esc(c.old), esc(c.new)])) : ''}`;
+          [L('Zeit', 'Time'), L('Was', 'What'), L('Alt', 'Old'), L('Neu', 'New'), ''],
+          d.changes.map((c) => [at(c.ts), NAMES[c.what] || esc(c.what), esc(c.old), esc(c.new),
+            c.ts.slice(0, 10) < iso(1) ? `<button class="btn-secondary" data-compare="${esc(c.ts.slice(0, 10))}">${L('Vergleichen', 'Compare')}</button>` : ''])) : ''}`;
+    }
+
+    // Before and after a change, at the same outdoor temperature.
+    function comparison(x) {
+      const k = (v) => `${v > 0 ? '+' : ''}${P.num(v, 1)} K`;
+      const none = L('zu wenig Daten', 'too little data');
+      const verdict = (e) => pct(e.delta_pct) + (e.clear ? ` · ${L('mehr als die übliche Schwankung', 'more than the usual variation')}`
+        : ` · ${L('kann Zufall sein', 'may be chance')}${e.noise_pct === null ? '' : `, ${L('üblich sind', 'usual are')} ±${P.num(e.noise_pct, 0)} %`}`);
+      const temp = (name, t) => [name, t ? `${P.num(t.before)} °C` : '–', t ? `${P.num(t.after)} °C` : '–', t ? k(t.delta) : none];
+      const energy = (name, e) => [name, e ? `${P.num(e.expected_kwh)} kWh` : '–', e ? `${P.num(e.actual_kwh)} kWh` : '–',
+        e ? verdict(e) : none];
+      const side = (s) => `${day(s.from)} – ${day(s.to)}: ${s.days} ${L('vollständige Tage', 'complete days')}, ${L('außen', 'outdoor')} ${P.num(s.ambient_c)} °C, ${s.starts} Starts, ${s.pause_hours} ${L('Pausenstunden', 'pause hours')}`;
+      return `<p><b>${L('Vorher', 'Before')}</b> ${side(x.before)}<br><b>${L('Nachher', 'After')}</b> ${side(x.after)}</p>
+        ${x.enough ? '' : `<div class="warn-item">${L('Weniger als 7 vollständige Tage auf einer Seite: noch nicht aussagekräftig.', 'Fewer than 7 complete days on one side: not meaningful yet.')}</div>`}
+        ${x.other_changes.length ? `<div class="warn-item">${L('In diesem Zeitraum wurde noch mehr verstellt', 'Something else was changed in this period')}: ${Object.entries(Object.groupBy(x.other_changes, (c) => c.what)).map(([what, l]) => `${NAMES[what] || esc(what)} (${l.map((c) => day(c.day)).join(', ')})`).join('; ')}</div>` : ''}
+        ${table(['', L('Vorher', 'Before'), L('Nachher', 'After'), L('Unterschied', 'Difference')], [
+          [L('Arbeitszahl', 'Efficiency (SPF)'), '', '', x.cop.delta_pct === null ? none : verdict(x.cop)],
+          energy(L('Heizstrom am Tag', 'Heating electricity per day'), x.power),
+          energy(L('Heizwärme am Tag', 'Heat per day'), x.heat),
+          temp(L('Vorlauf-Soll', 'Flow setpoint'), x.flow),
+          ...x.rooms.map((r) => temp(esc(r.name), r))])}
+        ${x.cop.classes.length ? table([L('Außen °C', 'Outdoor °C'), L('Arbeitszahl vorher', 'Efficiency before'), L('nachher', 'after'), L('Änderung', 'Change')],
+          x.cop.classes.map((c) => [`${c.from_c} … ${c.to_c}`, `${P.num(c.ref_cop, 2)} (${c.ref_hours} h)`, `${P.num(c.cop, 2)} (${c.hours} h)`, pct(c.delta_pct)])) : ''}`;
+    }
+
+    async function runCompare() {
+      const msg = document.getElementById('cp-msg'), btn = document.getElementById('cp-start');
+      btn.disabled = true; msg.className = 'save-msg'; msg.textContent = L('vergleiche …', 'comparing …');
+      try {
+        const x = await P.post('api/hp_watch', { action: 'compare', day: document.getElementById('cp-day').value,
+          days: Number(document.getElementById('cp-days').value) });
+        document.getElementById('cp-result').innerHTML = comparison(x);
+        msg.textContent = '';
+      } catch (e) { msg.className = 'save-msg err'; msg.textContent = e.message; }
+      btn.disabled = false;
     }
 
     async function refresh() {
@@ -164,6 +216,24 @@
 
     const iso = (back) => { const t = new Date(); t.setDate(t.getDate() - back);
       return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+    const changeDay = document.getElementById('cp-day');
+    changeDay.value = iso(15); changeDay.max = iso(2);
+    document.getElementById('cp-title').textContent = L('Vorher und nachher', 'Before and after');
+    document.getElementById('cp-hint').textContent = L(
+      'Vergleicht die Tage vor einer Änderung mit den Tagen danach, bei gleicher Außentemperatur. Der Tag der Änderung zählt nicht mit.',
+      'Compares the days before a change with the days after it, at the same outdoor temperature. The day of the change does not count.');
+    document.getElementById('cp-day-l').textContent = L('Tag der Änderung', 'Day of the change');
+    document.getElementById('cp-days-l').textContent = L('Tage davor und danach', 'Days before and after');
+    document.getElementById('cp-start').textContent = L('Vergleichen', 'Compare');
+    document.getElementById('cp-start').onclick = runCompare;
+    document.getElementById('page').addEventListener('click', (ev) => {
+      const target = ev.target.closest('[data-compare]');
+      if (!target) return;
+      changeDay.value = target.dataset.compare;
+      document.getElementById('compare').scrollIntoView();
+      runCompare();
+    });
+
     const from = document.getElementById('rv-from'), to = document.getElementById('rv-to');
     from.value = iso(30); to.value = iso(1); from.max = to.max = iso(1);
     document.getElementById('rv-title').textContent = L('Rückblick', 'Looking back');

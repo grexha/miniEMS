@@ -1,5 +1,22 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 4.6.0
+
+### Added
+
+- **Wärmepumpen-Wächter: Mehrverbrauch (R8).** Er meldet, wenn die Heizung an 2 Tagen
+  in Folge deutlich mehr Strom braucht, als bei dieser Außentemperatur üblich ist.
+  Nötig ist der Zähler für den Strom der ganzen Wärmepumpe. Neue Einstellung
+  `hp_watch_excess_pct` (20 %). Der Rückblick prüft R8 mit.
+- **Wärmepumpen-Wächter: Vorher und nachher.** Vergleicht die Tage vor einer Änderung mit
+  den Tagen danach, bei gleicher Außentemperatur: Arbeitszahl, Heizstrom, Heizwärme,
+  Vorlauf-Soll und Räume.
+
+### Changed
+
+- **Der Schalter für den Wärmepumpen-Wächter** steht jetzt in den Einstellungen oben unter
+  „Steuerungsmodus“ und wirkt sofort, ohne Speichern und ohne Neustart.
+
 ## 4.5.0
 
 ### Added

@@ -259,7 +259,8 @@ Aktuelle Betriebsart, gelesen aus dem laufenden `Config`-Objekt.
   "battery_control": true,
   "hw_control": true,
   "battery_live": false,
-  "hw_live": false
+  "hw_live": false,
+  "hp_watch": false
 }
 ```
 
@@ -274,7 +275,7 @@ Schaltet Simulation, Batteriesteuerung und WP-Steuerung **sofort und ohne Neusta
 
 - Anfrage: Teilobjekt mit beliebigen dieser Schlüssel: `simulation` (setzt
   `battery_control_simulation` und `hw_control_simulation`), `battery_control`,
-  `hw_control`.
+  `hw_control`, `hp_watch` (Wärmepumpen-Wächter, seit v4.6.0; berührt keine Geräte).
 - Antwort: wie bei GET. 400 bei leerem Objekt. 500 mit `error`, wenn die Änderung zwar
   aktiv ist, aber nicht gespeichert werden konnte.
 - Wechselt ein Teil von LIVE weg, wird zuerst dessen sicherer Zustand hergestellt.
@@ -294,7 +295,7 @@ Rendert `heatpump.html`, den Tab „Wärmepumpe“.
 ## `GET /api/hp_watch`
 
 Alles, was die Seite `GET /hpwatch` zeigt: letzte Prüfung (`day`, `complete`, `checked_at`,
-`findings`), `history` (gemeldete Auffälligkeiten), `changes` (geänderte Einstellungen),
+`findings`), `consumption` (Heizstrom des Tages und üblicher Wert), `history` (gemeldete Auffälligkeiten), `changes` (geänderte Einstellungen),
 `weeks` (Wochenauswertungen), `review` (Rückblick: `state`, `progress`, `error`, `result`), `error`. Das ntfy-Thema ist nicht enthalten, nur `notify.topic_set`.
 
 Ist der Wächter an, enthält `GET /api/status` die Kurzform `hp_watch` mit `count`.
@@ -307,6 +308,9 @@ Ist der Wächter an, enthält `GET /api/status` die Kurzform `hp_watch` mit `cou
 - `{"action": "review", "from": "2025-01-01", "to": "2025-01-31"}` prüft einen vergangenen
   Zeitraum im Hintergrund (höchstens 200 Tage, bis gestern). Der Fortschritt steht in `review`.
 - `{"action": "review_cancel"}` bricht den Rückblick ab.
+- `{"action": "compare", "day": "2025-01-20", "days": 14}` vergleicht die Tage vor einer Änderung
+  mit denen danach (3 bis 60 Tage) und antwortet mit dem Ergebnis: `before`, `after`, `enough`, `cop`,
+  `power`, `heat`, `flow`, `rooms`, `other_changes`. Gespeichert wird nichts.
 - 400 bei unbekannter `action` oder ungültigem Zeitraum, 409 wenn der Wächter aus oder nicht eingerichtet ist,
   502 wenn Home Assistant oder ntfy nicht antwortet.
 

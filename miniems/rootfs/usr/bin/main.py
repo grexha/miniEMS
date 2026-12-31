@@ -218,8 +218,8 @@ async def main() -> None:
     if resources.guard is not None:
         tasks.append(asyncio.create_task(fuse_loop(controller, cfg.fuse_poll_sec), name="fuse_loop"))
 
-    if hp_watch.enabled:
-        tasks.append(asyncio.create_task(hp_watch.loop(), name="hp_watch"))
+    # Always there, idle while the watch is off: it can be switched at runtime.
+    tasks.append(asyncio.create_task(hp_watch.loop(), name="hp_watch"))
 
     loop = asyncio.get_running_loop()
 

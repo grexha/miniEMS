@@ -282,6 +282,7 @@ settings:
     mode_ev_control: "EV / wallbox control on/off"
     mode_heating_control: "Heating (flow-line offset) control on/off"
     mode_history_backfill: "Fill missing history (last 60 days) from HA statistics – runs now and at every start"
+    mode_hp_watch: "Heat pump watch (daily check, read-only) on/off"
     part_battery: "Battery"
     part_hw: "Heat pump"
     part_ev: "EV"
@@ -520,7 +521,6 @@ settings:
     hw_hygiene_temp_c: "Hygiene temperature (°C)"
     hw_hygiene_interval_days: "Hygiene charge every n days"
     # hp_watch
-    hp_watch_enabled: "Enable the heat pump watch"
     hp_watch_time: "Daily check at (HH:MM)"
     hp_watch_ambient_entity: "Outdoor temperature (°C, required)"
     hp_watch_flow_setpoint_entity: "Flow setpoint of the heating circuit (°C, required)"
@@ -535,6 +535,7 @@ settings:
     hp_watch_jump_k: "Report a flow setpoint jump from (K within an hour)"
     hp_watch_max_starts: "Report more compressor starts per day than"
     hp_watch_room_delta_k: "Report a room this far below the wanted temperature (K)"
+    hp_watch_excess_pct: "Report heating electricity this far above the usual (%)"
     hp_watch_thermal_entity: "Weekly: heat, compressor (Wh/kWh, lifetime counter)"
     hp_watch_power_entity: "Weekly: electricity, whole heat pump (kWh, lifetime counter)"
     hp_watch_hw_thermal_entity: "Weekly: heat, hot water (kWh, lifetime counter)"

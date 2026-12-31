@@ -282,6 +282,7 @@ settings:
     mode_ev_control: "E-Auto-Steuerung (Wallbox) an/aus"
     mode_heating_control: "Heizungssteuerung (Vorlauf-Offset) an/aus"
     mode_history_backfill: "Historie nachfüllen (letzte 60 Tage) aus der HA-Statistik – läuft sofort und bei jedem Start"
+    mode_hp_watch: "Wärmepumpen-Wächter (tägliche Prüfung, liest nur) an/aus"
     part_battery: "Batterie"
     part_hw: "Wärmepumpe"
     part_ev: "E-Auto"
@@ -520,7 +521,6 @@ settings:
     hw_hygiene_temp_c: "Hygienetemperatur (°C)"
     hw_hygiene_interval_days: "Hygieneladung alle n Tage"
     # hp_watch
-    hp_watch_enabled: "Wärmepumpen-Wächter einschalten"
     hp_watch_time: "Tägliche Prüfung um (HH:MM)"
     hp_watch_ambient_entity: "Außentemperatur (°C, Pflicht)"
     hp_watch_flow_setpoint_entity: "Vorlauf-Soll des Heizkreises (°C, Pflicht)"
@@ -535,6 +535,7 @@ settings:
     hp_watch_jump_k: "Sprung im Vorlauf-Soll melden ab (K innerhalb einer Stunde)"
     hp_watch_max_starts: "Melden bei mehr Verdichterstarts am Tag als"
     hp_watch_room_delta_k: "Raum melden, wenn er so weit unter der Wunschtemperatur liegt (K)"
+    hp_watch_excess_pct: "Heizstrom melden, wenn er so weit über dem Üblichen liegt (%)"
     hp_watch_thermal_entity: "Woche: Wärme des Verdichters (Wh/kWh, Gesamtzähler)"
     hp_watch_power_entity: "Woche: Strom der ganzen Wärmepumpe (kWh, Gesamtzähler)"
     hp_watch_hw_thermal_entity: "Woche: Wärme für Warmwasser (kWh, Gesamtzähler)"

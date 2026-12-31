@@ -16,11 +16,14 @@ from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from heat_pump_watch import (
+    BASELINE_DAYS,
     PERSISTENT_RULES,
     Finding,
     Hours,
+    check_consumption,
     check_day,
     checked_rules,
+    consumption,
     find_pauses,
     of_day,
     pause_finding,
@@ -35,7 +38,7 @@ REVIEW_KEY = "hp_watch_review"
 MAX_DAYS = 200
 CHUNK_DAYS = 14
 LEAD_DAYS = 7            # a pause that began before the period
-RULES = ("R1", "R2", "R3", "R4", "R7")
+RULES = ("R1", "R2", "R3", "R4", "R7", "R8")
 _PAUSE_ROLES = ("ambient", "flow_setpoint")
 
 
@@ -70,7 +73,8 @@ class DayCollector:
                 entry["until"] = str(day)
             else:
                 self._lasting[f.key] = self._append(day, f)
-        self._lasting = {k: e for k, e in self._lasting.items() if k in present}
+        self._lasting = {k: e for k, e in self._lasting.items()
+                         if k in present or e["rule"] not in checked}
 
     def add_pauses(self, hours: Hours, limits: Any) -> None:
         """Every pause once, on the first day it can be judged."""
@@ -182,6 +186,8 @@ class HeatPumpReview:
             slim.update({ts: {r: row[r] for r in _PAUSE_ROLES if r in row}
                          for ts, row in hours.items()})
 
+        energy = await w.energy(first - timedelta(days=BASELINE_DAYS + 1), last)
+        reference = await w.reference_energy() if energy else {}
         # The day before belongs to the first day's room check (R4).
         hours = await w.hours(roles, first - timedelta(days=LEAD_DAYS), first - timedelta(days=1))
         keep(hours)
@@ -193,7 +199,12 @@ class HeatPumpReview:
             for i in range((stop - start).days + 1):
                 day = start + timedelta(days=i)
                 complete, findings = check_day(hours, day, w.rooms, w.limits, pauses=False)
-                out.add_day(day, complete, findings, checked_rules(hours, day, w.rooms))
+                checked = checked_rules(hours, day, w.rooms)
+                judged = consumption(energy, day, reference, w.limits)
+                if judged is not None:
+                    checked.add("R8")
+                    findings += check_consumption(judged)
+                out.add_day(day, complete, findings, checked)
                 await asyncio.sleep(0)      # the EMS loop goes first
             self._done += 1
             start = stop + timedelta(days=1)

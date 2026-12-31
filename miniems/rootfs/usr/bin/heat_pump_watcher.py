@@ -21,20 +21,27 @@ import aiohttp
 import ha_ws_api
 from config_loader import parse_hhmm
 from event_log import LogEntry
+from heat_pump_compare import compare_change, periods
 from heat_pump_review import HeatPumpReview
 from heat_pump_watch import (
+    BASELINE_DAYS,
     PERSISTENT_RULES,
+    DayEnergy,
     Finding,
     Hours,
     Limits,
     Room,
+    check_consumption,
     check_day,
     check_sensors,
     compare,
+    consumption,
+    daily_energy,
     evaluate_period,
     find_changes,
     merge_hours,
     parse_rooms,
+    reference_energy,
     room_role,
 )
 
@@ -80,6 +87,8 @@ ROLE_FIELDS = {
 # Only the daily checks need these; the weekly evaluation needs the rest.
 _DAILY_ROLES = ("ambient", "flow_setpoint", "offset", "room_setpoint", "starts", "heating_rod")
 _CHANGE_ROLES = ("offset", "room_setpoint", "energy_manager")
+# R8: electricity of the heating per day.
+_ENERGY_ROLES = ("ambient", "power", "hw_power")
 _WEEKLY_NEEDS = frozenset({"thermal", "power", "ambient", "heating_runtime"})
 # Must keep reporting (R5); the others may stay unchanged for days.
 _LIVE_ROLES = ("ambient", "flow_setpoint")
@@ -135,6 +144,7 @@ class HeatPumpWatcher:
             jump_k=c.hp_watch_jump_k,
             max_starts=c.hp_watch_max_starts,
             room_delta_k=c.hp_watch_room_delta_k,
+            excess_pct=c.hp_watch_excess_pct,
         )
 
     @property
@@ -184,6 +194,7 @@ class HeatPumpWatcher:
         return {
             **self.status(),
             "time": self._cfg.hp_watch_time,
+            "consumption": (self._data.get("last") or {}).get("consumption"),
             "rooms": [{"name": r.name, "target_c": r.target_c} for r in self.rooms],
             "notify": {"enabled": bool(self._cfg.hp_watch_notify_enabled),
                        "topic_set": bool(self._cfg.hp_watch_ntfy_topic),
@@ -198,13 +209,16 @@ class HeatPumpWatcher:
     # ── Loop ─────────────────────────────────────────────────────────────
 
     async def loop(self) -> None:
-        if not self.configured:
-            _LOGGER.warning("Heat pump watch: outdoor temperature or flow setpoint entity "
-                            "missing – nothing to check")
-            return
+        warned = False
         while True:
             try:
-                await self.tick(datetime.now().astimezone())
+                # Read every time: the switch works without a restart.
+                if self.enabled and self.configured:
+                    await self.tick(datetime.now().astimezone())
+                elif self.enabled and not warned:
+                    warned = True
+                    _LOGGER.warning("Heat pump watch: outdoor temperature or flow setpoint entity "
+                                    "missing – nothing to check")
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -252,13 +266,19 @@ class HeatPumpWatcher:
         states = {s.get("entity_id"): s for s in states_raw}
 
         complete, findings = check_day(hours, day, self.rooms, self.limits)
+        judged = consumption(await self.energy(day - timedelta(days=BASELINE_DAYS + 1), day), day,
+                             await self.reference_energy(), self.limits) if complete else None
+        findings += check_consumption(judged)
         findings += check_sensors(states, *self._watched_sensors(roles), now)
         changes = await self._changes(day, roles, llt)
-        new = self._mark_new(findings, day, complete)
+        new = self._mark_new(findings, day, complete, judged is not None)
 
         last = {"day": str(day), "complete": complete,
                 "checked_at": now.isoformat(timespec="seconds"),
-                "findings": [f.to_dict() for f in findings]}
+                "findings": [f.to_dict() for f in findings],
+                "consumption": {"kwh": round(judged[-1].kwh, 1),
+                                "expected_kwh": round(judged[-1].expected_kwh, 1),
+                                "ambient_c": round(judged[-1].ambient_c, 1)} if judged else None}
         self._data["last"] = last
         history = [{"day": str(day), **f.to_dict()} for f in new]
         self._data["history"] = (history + (self._data.get("history") or []))[:KEEP_FINDINGS]
@@ -305,6 +325,32 @@ class HeatPumpWatcher:
             start = stop
         return out
 
+    async def energy(self, first: date, last: date) -> dict[date, DayEnergy]:
+        """Heating electricity per day (R8); empty without its counter."""
+        roles = {r: e for r, e in self._roles().items() if r in _ENERGY_ROLES}
+        if not {"ambient", "power"} <= set(roles):
+            return {}
+        return daily_energy(await self.hours(roles, first, last))
+
+    async def reference_energy(self) -> dict[date, DayEnergy]:
+        if not self._cfg.hp_watch_power_entity.strip():
+            return {}
+        reference = await self.reference_result()
+        return reference_energy(reference["daily"]) if reference else {}
+
+    async def compare_change(self, day: date, days: int, now: datetime) -> dict[str, Any]:
+        """The days before a change against those after it. ValueError if the
+        period makes no sense. Changes nothing, not even the watch's own state."""
+        before, after = periods(day, days, now.date())
+        hours = await self.hours(self._roles(), before[0], after[1])
+        result = compare_change(hours, day, before, after, self.rooms, self.limits)
+        # The energy manager has no statistics; only the list of changes knows it.
+        listed = {(c["ts"][:10], c["what"]) for c in self._data.get("changes") or []
+                  if str(before[0]) <= c["ts"][:10] <= str(after[1]) and c["ts"][:10] != str(day)}
+        others = {tuple(c) for c in result["other_changes"]} | listed
+        result["other_changes"] = [{"day": d, "what": w} for d, w in sorted(others)]
+        return result
+
     def _watched_sensors(self, roles: dict[str, str]) -> tuple[dict[str, str], set[str]]:
         names = {r.entity_id: r.name for r in self.rooms}
         labels = {e: names.get(e, e) for e in roles.values()}
@@ -340,7 +386,8 @@ class HeatPumpWatcher:
 
     # ── Reporting: every finding once ────────────────────────────────────
 
-    def _mark_new(self, findings: list[Finding], day: date, complete: bool) -> list[Finding]:
+    def _mark_new(self, findings: list[Finding], day: date, complete: bool,
+                  consumption_judged: bool) -> list[Finding]:
         """The findings not reported yet. A lasting condition is forgotten once
         it is gone, so that it is reported again next time."""
         reported: dict[str, str] = dict(self._data.get("reported") or {})
@@ -351,7 +398,8 @@ class HeatPumpWatcher:
             lasting = rule in PERSISTENT_RULES or key == "R1:ongoing"
             if lasting:
                 # Rooms and pauses are not judged on an incomplete day.
-                if key not in present and (complete or rule == "R5"):
+                judged = consumption_judged if rule == "R8" else complete or rule == "R5"
+                if key not in present and judged:
                     del reported[key]
             elif first_day < oldest:
                 del reported[key]

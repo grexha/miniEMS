@@ -150,4 +150,4 @@ Die vollständige Liste steht in der
 
 ---
 
-Zuletzt aktualisiert: 2026-12-31 (v4.5.0)
+Zuletzt aktualisiert: 2026-12-31 (v4.6.0)

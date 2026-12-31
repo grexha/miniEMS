@@ -11,8 +11,9 @@ Er **liest nur**: Er verstellt nichts an der Wärmepumpe und ist unabhängig von
 ## Einrichten
 
 1. *System → Einstellungen → Wärmepumpen-Wächter* öffnen und die Sensoren prüfen. Für eine Lambda-Wärmepumpe sind sie [vorbelegt](#vorbelegung-fur-lambda-warmepumpen), sonst eintragen. Für den Anfang genügen die zwei Pflichtsensoren.
-2. *Wärmepumpen-Wächter einschalten* einschalten, speichern und das Add-on neu starten.
-3. Unter *Geräte → Wärmepumpen-Wächter* auf *Gestern jetzt prüfen* klicken. Steht dort „Daten unvollständig“, fehlen Außentemperatur oder Vorlauf-Soll für mehr als vier Stunden des Tages.
+2. Speichern. Das Add-on startet dabei neu.
+3. Oben auf derselben Seite unter *Steuerungsmodus* den Schalter *Wärmepumpen-Wächter* einschalten. Er wirkt sofort, ohne Speichern und ohne Neustart (seit v4.6.0).
+4. Unter *Geräte → Wärmepumpen-Wächter* auf *Gestern jetzt prüfen* klicken. Steht dort „Daten unvollständig“, fehlen Außentemperatur oder Vorlauf-Soll für mehr als vier Stunden des Tages.
 
 ### Welche Sensoren?
 
@@ -34,7 +35,7 @@ Er **liest nur**: Er verstellt nichts an der Wärmepumpe und ist unabhängig von
 | Verdichterstarts | `hp_watch_starts_entity` | Zähler | keine Prüfung auf viele Starts (R3), keine Starts in der Wochenauswertung |
 | Laufzeit des Heizstabs | `hp_watch_heating_rod_entity` | h, Zähler | keine Meldung, wenn der Heizstab lief (R7) |
 
-**Für die Wochenauswertung:** Sie läuft nur, wenn neben der Außentemperatur **alle drei** Pflichtzähler eingetragen sind.
+**Für die Wochenauswertung und den Mehrverbrauch (R8):** R8 braucht nur die Außentemperatur und den Strom der ganzen Wärmepumpe, der Strom für Warmwasser ist empfohlen. Die Wochenauswertung läuft nur, wenn neben der Außentemperatur **alle drei** Pflichtzähler eingetragen sind.
 
 | Zähler | Feld | Einheit | Nötig? |
 |---|---|---|---|
@@ -103,7 +104,7 @@ Alle haben einen Standardwert und können so bleiben.
 
 | Einstellung | Standard | Bedeutung |
 |---|---|---|
-| `hp_watch_enabled` | aus | Wächter einschalten |
+| `hp_watch_enabled` | aus | Wächter einschalten. Schalter oben unter *Steuerungsmodus*, wirkt sofort |
 | `hp_watch_time` | `06:30` | Uhrzeit der täglichen Prüfung, frühestens 00:20 |
 | `hp_watch_pause_setpoint_c` | `20` °C | Unter diesem Vorlauf-Soll gilt die Heizung als pausiert (R1) |
 | `hp_watch_pause_min_h` | `4` h | Ab dieser Dauer wird eine Heizpause gemeldet (R1) |
@@ -111,7 +112,8 @@ Alle haben einen Standardwert und können so bleiben.
 | `hp_watch_jump_k` | `3` K | Ab dieser Änderung innerhalb einer Stunde gilt es als Sprung (R2) |
 | `hp_watch_max_starts` | `6` | Mehr Starts am Tag werden gemeldet (R3) |
 | `hp_watch_room_delta_k` | `1` K | So weit darf ein Raum unter der Wunschtemperatur liegen (R4) |
-| `hp_watch_ref_start`, `hp_watch_ref_end` | leer | Vergleichszeitraum der Wochenauswertung (`JJJJ-MM-TT`), höchstens 200 Tage |
+| `hp_watch_excess_pct` | `20` % | So weit darf der Heizstrom über dem Üblichen liegen (R8) |
+| `hp_watch_ref_start`, `hp_watch_ref_end` | leer | Vergleichszeitraum der Wochenauswertung und für R8 (`JJJJ-MM-TT`), höchstens 200 Tage |
 | `hp_watch_notify_enabled` | an | Dringende Meldungen aufs Handy schicken |
 | `hp_watch_ntfy_server` | `https://ntfy.sh` | ntfy-Server |
 | `hp_watch_ntfy_topic` | leer | ntfy-Thema. Leer = kein Push |
@@ -127,12 +129,22 @@ Alle haben einen Standardwert und können so bleiben.
 | R5 | Fühler tot | seit über einer Stunde nicht verfügbar. Bei Außentemperatur, Vorlauf-Soll und Räumen auch: seit 24 Stunden keine Werte | ja |
 | R6 | Einstellung geändert | Offset, Raumsoll oder E-Manager: steht nur in der Änderungsliste | – |
 | R7 | Heizstab lief | Laufzeit über 0 | ja |
+| R8 | Mehr Strom als üblich | an 2 Tagen in Folge mehr als 20 % über dem Heizstrom, der bei dieser Außentemperatur üblich ist | ja |
 
 Die Grenzwerte lassen sich in den Einstellungen ändern. Die Heizgrenze ist die Einstellung *Heizgrenze* aus dem Abschnitt *Bedarfsprognose und Überbrückungsplanung*.
 
 Hat ein Tag weniger als 20 Stunden Daten, prüft der Wächter nur die Fühler und zeigt „Daten unvollständig“.
 
-Jede Auffälligkeit wird **einmal** gemeldet. Ein Raum, der zu kalt bleibt, oder ein toter Fühler meldet sich erst wieder, wenn es zwischendurch in Ordnung war.
+**Was bei R8 „üblich“ heißt:** Der Wächter legt eine Gerade durch Heizstrom und Außentemperatur der Tage im Vergleichszeitraum. Ist keiner eingetragen oder hat er weniger als 10 brauchbare Tage, nimmt er die 28 Tage davor.
+
+- Der Mehrverbrauch muss auch größer sein als das 1,5-Fache der üblichen Schwankung. Bei stark schwankendem Verbrauch meldet er also später.
+- Nicht beurteilt werden Tage über der Heizgrenze, Tage mit Datenlücken und Tage, die mehr als 2 K kälter oder wärmer sind als alle Vergleichstage.
+- Ohne Vergleichszeitraum gewöhnt sich der Wächter nach einigen Wochen an einen dauerhaft höheren Verbrauch.
+- Kleine Änderungen, zum Beispiel wenige Kelvin mehr Vorlauf an einzelnen Stunden, erkennt R8 nicht.
+
+Die Seite zeigt den Vergleich für den letzten Tag auch ohne Auffälligkeit.
+
+Jede Auffälligkeit wird **einmal** gemeldet. Ein Raum, der zu kalt bleibt, anhaltender Mehrverbrauch oder ein toter Fühler meldet sich erst wieder, wenn es zwischendurch in Ordnung war.
 
 ## Wo die Ergebnisse stehen
 
@@ -155,11 +167,30 @@ Ausgewertet wird die letzte volle Woche von Montag bis Sonntag. Welche Zähler d
 
 Einzelne Wochen schwanken durch Sonne, Lüften und Wind. Aussagekräftig ist erst eine Abweichung, die über mehrere Wochen bleibt.
 
+## Vorher und nachher
+
+Hat eine Änderung etwas gebracht? Auf der Seite unter *Vorher und nachher* den Tag der Änderung wählen, oder in der Liste *Geänderte Einstellungen* auf *Vergleichen* klicken. Der Wächter vergleicht die Tage davor mit den Tagen danach, voreingestellt je 14, möglich sind 3 bis 60. Der Tag der Änderung zählt nicht mit. Das geht auch für Änderungen, die kein Sensor kennt, zum Beispiel an der Heizkurve oder am Heizkörper.
+
+Alles wird bei **gleicher Außentemperatur** verglichen:
+
+| Zeile | Bedeutung |
+|---|---|
+| Arbeitszahl | nur Stunden, in denen durchgehend geheizt wurde |
+| Heizstrom und Heizwärme am Tag | „Vorher“ ist der Verbrauch, der nach den Tagen davor bei diesem Wetter zu erwarten war |
+| Vorlauf-Soll | tatsächlicher Mittelwert ohne Heizpausen. Regelt die Wärmepumpe nach der Raumtemperatur, ändert er sich oft weniger als der Offset |
+| Räume | mittlere Temperatur je eingetragenem Raum |
+
+- **„Kann Zufall sein“:** Der Unterschied ist kleiner als die Schwankung, die es auch ohne Änderung gibt. Mehr Tage machen das Ergebnis genauer. Sonne, Gäste und Lüften gleicht der Vergleich nicht aus.
+- **Kleine Schritte:** 1 K weniger Vorlauf spart nur wenige Prozent Strom. Das geht nach 14 Tagen meist in der Schwankung unter, eher zeigt es sich nach 30 Tagen und mehr.
+- **Weitere Änderungen** im selben Zeitraum werden genannt, soweit ein Sensor sie zeigt. Dann lässt sich die Wirkung nicht einer Änderung zuordnen.
+
+Welche Zeilen erscheinen, hängt von den eingetragenen Sensoren ab. Der Vergleich wird nicht gespeichert und ändert nichts.
+
 ## Rückblick
 
 Seit v4.5.0 prüft der Wächter auf Wunsch auch einen vergangenen Zeitraum: auf der Seite *Geräte → Wärmepumpen-Wächter* unter *Rückblick* Von und Bis wählen und *Zeitraum prüfen* klicken. Möglich sind höchstens 200 Tage, der letzte Tag ist gestern. Das dauert je nach Zeitraum und Rechner etwas und lässt sich abbrechen.
 
-- **Geprüft werden** Heizpausen (R1), Sprünge (R2), Starts (R3), zu kalte Räume (R4) und der Heizstab (R7), mit den heutigen Grenzwerten und Wunschtemperaturen. Tote Fühler (R5) und geänderte Einstellungen (R6) gehören nicht dazu.
+- **Geprüft werden** Heizpausen (R1), Sprünge (R2), Starts (R3), zu kalte Räume (R4), der Heizstab (R7) und Mehrverbrauch (R8), mit den heutigen Grenzwerten und Wunschtemperaturen. Tote Fühler (R5) und geänderte Einstellungen (R6) gehören nicht dazu.
 - **Tage mit Daten:** Die Tabelle zeigt je Prüfung, an wie vielen Tagen es Daten gab. Ein Strich bedeutet: nicht geprüft, nicht „alles in Ordnung“.
 - **Fehlende Wochen** werden in die Wochenauswertung nachgetragen, sofern es Statistik zu Wärme und Strom gibt. Aufbewahrt werden 60 Wochen. Die Aufteilung nach Außentemperatur gibt es erst ab dem Tag, an dem der Laufzeitzähler Statistik hat.
 - **Ohne Nebenwirkungen:** kein Push, keine Protokolleinträge, der Sensor in Home Assistant bleibt gleich. Ein Abbruch ändert nichts. Gespeichert wird nur das letzte Ergebnis.
