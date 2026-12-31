@@ -7,7 +7,8 @@ import store as store_module
 from history_backfill import backfill_daily_stats, plan_backfill
 from store import EnergyStore
 
-TODAY = date(2026, 11, 1)
+# The real date: the store's look-back window counts from date.today().
+TODAY = date.today()
 
 
 def _ms(day: date) -> int:

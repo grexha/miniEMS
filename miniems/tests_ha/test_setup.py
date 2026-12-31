@@ -95,9 +95,10 @@ def test_state_classes_match_device_classes():
     assert wrong == []
 
 
-async def test_daily_cost_resets_at_local_midnight(hass, aioclient_mock, caplog):
+async def test_daily_cost_resets_at_local_midnight(hass, aioclient_mock, caplog, freezer):
     await hass.config.async_set_time_zone("Europe/Berlin")
-    # 23:30 UTC = 00:30 the next day in Berlin
+    # 23:30 UTC = 00:30 the next day in Berlin; frozen, or the status counts as stale
+    freezer.move_to("2026-12-27T23:30:00+00:00")
     aioclient_mock.get(f"{URL}/api/status", json={
         "last_updated": "2026-12-27T23:30:00+00:00", "today_grid_cost_eur": 1.5,
         "week_grid_cost_eur": 9.0, "battery_capacity_kwh": 27.0})
