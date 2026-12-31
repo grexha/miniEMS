@@ -55,6 +55,7 @@ nav = [
     { "Datenbank" = "user/database.md" },
     { "HA-Sensoren" = "user/sensors.md" },
     { "Wärmepumpe: Warmwasser" = "user/warmwasser.md" },
+    { "Wärmepumpe: Wächter" = "user/waermepumpen-waechter.md" },
   ]},
   { "Technische Referenz" = [
     { "Übersicht" = "technical/index.md" },

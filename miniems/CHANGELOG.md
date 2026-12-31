@@ -1,5 +1,20 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 4.4.0
+
+### Added
+
+- **Wärmepumpen-Wächter** (Standard: aus): prüft einmal am Tag den Vortag und
+  meldet nur Auffälligkeiten – lange Heizpausen, Sprünge im Vorlauf-Soll, viele
+  Verdichterstarts, zu kalte Räume, tote Fühler, Heizstab. Geänderte
+  Einstellungen (Offset, Raumsoll, E-Manager) werden protokolliert. Der Wächter
+  **liest nur** und schreibt nichts an die Wärmepumpe.
+- **Wochenauswertung:** Arbeitszahl je Außentemperatur, Vergleich mit einem
+  wählbaren Zeitraum, Heizstrom je Tag.
+- Neue Seite „Geräte → Wärmepumpen-Wächter“, Sensor
+  `sensor.miniems_heat_pump_watch`, Push über ntfy für dringende Meldungen.
+  Anleitung: `docs/user/waermepumpen-waechter.md`.
+
 ## 4.3.0
 
 ### Security

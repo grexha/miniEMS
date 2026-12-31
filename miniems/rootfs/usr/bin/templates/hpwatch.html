@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>miniEMS {{ translations.tab_hpwatch or 'Heat pump watch' }}</title>
+  <link rel="icon" type="image/png" href="static/icon.png">
+  <link rel="stylesheet" href="static/style.css">
+  <script src="static/pages.js"></script>
+</head>
+<body>
+  <header>
+    <img src="static/icon.png" alt="miniEMS" style="height:2.2rem;width:2.2rem;vertical-align:middle;">
+    <h1>miniEMS – {{ translations.tab_hpwatch or 'Heat pump watch' }}</h1>
+    <span class="version-badge">v{{ version }}</span>
+  </header>
+  {% set active = 'consumers' %}{% set sub = 'hpwatch' %}{% include '_nav.html' %}
+  <div id="page">Loading…</div>
+  <p id="watch-actions" hidden>
+    <button class="btn-secondary" id="btn-run"></button>
+    <button class="btn-secondary" id="btn-push"></button>
+    <span id="watch-msg" class="save-msg"></span>
+  </p>
+  <footer>{{ translations.footer or 'miniEMS v' }}{{ version }} &middot; Home Assistant Add-on</footer>
+  <script>
+    const P = MiniEMSPages, de = P.de, esc = P.esc;
+    const L = (a, b) => de ? a : b;
+    const day = (iso) => { if (!iso) return '–'; const [y, m, d] = iso.slice(0, 10).split('-');
+      return de ? `${d}.${m}.${y}` : `${y}-${m}-${d}`; };
+    const at = (iso) => iso ? `${day(iso)} ${iso.slice(11, 16)}` : '–';
+    const text = (f) => esc(f.text[P.LANG]);
+    const pct = (v) => v === null || v === undefined ? '–' : `${v > 0 ? '+' : ''}${P.num(v, 1)} %`;
+    const NAMES = { offset: L('Vorlauf-Offset', 'Flow offset'), room_setpoint: L('Raumsoll', 'Room setpoint'),
+      energy_manager: L('E-Manager', 'Energy manager') };
+    const table = (head, rows) => `<table class="db-table"><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>
+      ${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+    const card = (label, value) => `<div class="savings-card"><div class="slabel">${label}</div><div class="svalue">${value}</div></div>`;
+
+    function latest(d) {
+      if (!d.day) return `<p class="muted">${L('Noch keine Prüfung. Täglich um', 'No check yet. Daily at')} ${esc(d.time)}.</p>`;
+      const head = `<p class="muted">${L('Geprüfter Tag', 'Day checked')}: ${day(d.day)} · ${L('Prüfung', 'checked')} ${at(d.checked_at)}</p>`;
+      const incomplete = d.complete ? '' : `<div class="warn-item">${L('Daten unvollständig: weniger als 20 Stunden. Nur die Fühler wurden geprüft.', 'Data incomplete: fewer than 20 hours. Only the sensors were checked.')}</div>`;
+      const list = d.findings.map((f) => `<div class="warn-item">${text(f)}</div>`).join('');
+      const fine = d.complete && !d.findings.length ? `<p>✓ ${L('Keine Auffälligkeiten.', 'Nothing unusual.')}</p>` : '';
+      return head + incomplete + list + fine;
+    }
+
+    function week(w) {
+      const c = w.comparison;
+      const ref = Object.fromEntries((c ? c.classes : []).map((x) => [x.from_c, x]));
+      const line = c && c.expected_kwh !== null ? `<p>${L('Heizstrom', 'Heating electricity')}: ${P.num(c.actual_kwh)} kWh, ${L('bei dieser Außentemperatur im Vergleichszeitraum', 'at this outdoor temperature in the reference period')} ${P.num(c.expected_kwh)} kWh</p>` : '';
+      return `<p class="section-title">${L('Woche', 'Week')} ${day(w.from)} – ${day(w.to)}</p>
+        <div class="savings-grid">
+          ${card(L('Arbeitszahl', 'Efficiency (SPF)'), P.num(w.cop, 2))}
+          ${card(L('Warmwasser', 'Hot water'), P.num(w.hw_cop, 2))}
+          ${card(L('Außen', 'Outdoor'), `${P.num(w.ambient_c)} °C`)}
+          ${card(L('Starts', 'Starts'), w.starts)}
+          ${card(L('Abtauungen', 'Defrosts'), w.defrosts)}
+          ${card(L('Pausenstunden', 'Pause hours'), w.pause_hours)}
+          ${c ? card(L('Zum Vergleich', 'Against reference'), pct(c.delta_pct)) : ''}
+        </div>
+        ${w.days < 7 ? `<p class="muted">${L('Nur vollständige Tage gezählt', 'Complete days only')}: ${w.days}/7</p>` : ''}
+        ${line}
+        ${w.classes.length ? table([L('Außen °C', 'Outdoor °C'), L('Stunden', 'Hours'), L('Arbeitszahl', 'Efficiency'), L('Vergleich', 'Reference'), L('Änderung', 'Change')],
+          w.classes.map((x) => { const r = ref[x.from_c];
+            return [`${x.from_c} … ${x.to_c}`, x.hours, P.num(x.cop, 2), r ? `${P.num(r.ref_cop, 2)} (${r.ref_hours} h)` : '–', r ? pct(r.delta_pct) : '–']; }))
+          : `<p class="muted">${L('Zu wenige reine Heizstunden für die Auswertung nach Außentemperatur.', 'Too few pure heating hours to evaluate by outdoor temperature.')}</p>`}
+        ${table([L('Tag', 'Day'), L('Außen °C', 'Outdoor °C'), L('Heizstrom kWh', 'Heating kWh'), 'PV kWh'],
+          w.daily.map((x) => [day(x.day), P.num(x.ambient_c), P.num(x.heating_kwh), P.num(x.pv_kwh)]))}`;
+    }
+
+    function render(d) {
+      if (!d.enabled || !d.configured) {
+        document.getElementById('page').innerHTML = `<p>${!d.enabled
+          ? L('Der Wärmepumpen-Wächter ist ausgeschaltet.', 'The heat pump watch is switched off.')
+          : L('Es fehlen Außentemperatur oder Vorlauf-Soll.', 'Outdoor temperature or flow setpoint is missing.')}
+          <a href="settings">${L('Einstellungen', 'Settings')}</a></p>`;
+        return;
+      }
+      document.getElementById('watch-actions').hidden = false;
+      document.getElementById('btn-push').hidden = !(d.notify.enabled && d.notify.topic_set);
+      const weeks = d.weeks || [];
+      document.getElementById('page').innerHTML = `
+        ${d.error ? `<div class="warn-item">${L('Letzte Prüfung fehlgeschlagen', 'Last check failed')}: ${esc(d.error)}</div>` : ''}
+        ${d.notify.waiting ? `<div class="warn-item">${L('Noch nicht zugestellte Push-Meldungen', 'Push messages not delivered yet')}: ${d.notify.waiting}</div>` : ''}
+        <p class="section-title">${L('Letzte Prüfung', 'Latest check')}</p>${latest(d)}
+        ${weeks.length ? week(weeks[0]) : ''}
+        ${weeks.length > 1 ? `<p class="section-title">${L('Frühere Wochen', 'Earlier weeks')}</p>` + table(
+          [L('Woche ab', 'Week from'), L('Außen °C', 'Outdoor °C'), L('Arbeitszahl', 'Efficiency'), L('Vergleich', 'Reference'), 'Starts', L('Pausen h', 'Pause h')],
+          weeks.slice(1).map((w) => [day(w.from), P.num(w.ambient_c), P.num(w.cop, 2), w.comparison ? pct(w.comparison.delta_pct) : '–', w.starts, w.pause_hours])) : ''}
+        ${d.history.length ? `<p class="section-title">${L('Gemeldete Auffälligkeiten', 'Reported findings')}</p>` + table(
+          [L('Tag', 'Day'), L('Auffälligkeit', 'Finding')], d.history.map((f) => [day(f.day), text(f)])) : ''}
+        ${d.changes.length ? `<p class="section-title">${L('Geänderte Einstellungen', 'Changed settings')}</p>` + table(
+          [L('Zeit', 'Time'), L('Was', 'What'), L('Alt', 'Old'), L('Neu', 'New')],
+          d.changes.map((c) => [at(c.ts), NAMES[c.what] || esc(c.what), esc(c.old), esc(c.new)])) : ''}`;
+    }
+
+    async function refresh() {
+      try {
+        const r = await fetch('api/hp_watch');
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error);
+        render(d);
+      } catch (e) { document.getElementById('page').textContent = String(e.message || e); }
+    }
+
+    async function act(action, busy, done) {
+      const msg = document.getElementById('watch-msg');
+      const buttons = document.querySelectorAll('#watch-actions button');
+      buttons.forEach((b) => { b.disabled = true; });
+      msg.className = 'save-msg'; msg.textContent = busy;
+      try { await P.post('api/hp_watch', { action }); msg.className = 'save-msg ok'; msg.textContent = done; }
+      catch (e) { msg.className = 'save-msg err'; msg.textContent = e.message; }
+      buttons.forEach((b) => { b.disabled = false; });
+      refresh();
+    }
+
+    document.getElementById('btn-run').textContent = L('Gestern jetzt prüfen', 'Check yesterday now');
+    document.getElementById('btn-push').textContent = L('Test-Push senden', 'Send test push');
+    document.getElementById('btn-run').onclick = () => act('run', L('prüfe …', 'checking …'), L('✓ geprüft', '✓ checked'));
+    document.getElementById('btn-push').onclick = () => act('test_push', L('sende …', 'sending …'), L('✓ gesendet', '✓ sent'));
+    refresh();
+    setInterval(refresh, 60000);
+  </script>
+</body>
+</html>

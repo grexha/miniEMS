@@ -106,6 +106,7 @@
       "ev_mode": { "name": "E-Auto Laden" },
       "ev_plan": { "name": "E-Auto Plan" },
       "heating_offset": { "name": "Heizungs-Offset" },
+      "heat_pump_watch": { "name": "Wärmepumpen-Wächter" },
       "fuse_headroom": { "name": "Sicherungsreserve" },
       "best_start": { "name": "Bester Start {device}" },
       "electricity_price": { "name": "Strompreis" },

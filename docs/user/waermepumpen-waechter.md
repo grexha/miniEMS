@@ -1,0 +1,65 @@
+---
+revision_date: 2026-12-31
+---
+
+# Wärmepumpen-Wächter
+
+Der Wächter prüft einmal am Tag, ob die Wärmepumpe am Vortag unauffällig lief, und meldet sich nur, wenn etwas nicht stimmt. Einmal pro Woche vergleicht er die Effizienz bei gleicher Außentemperatur.
+
+Er **liest nur**: Er verstellt nichts an der Wärmepumpe und ist unabhängig von der Warmwasser- und Heizungssteuerung. Standard ist aus.
+
+## Einrichten
+
+*System → Einstellungen → Heat Pump Watch*. Nötig sind nur zwei Sensoren: **Außentemperatur** und **Vorlauf-Soll** des Heizkreises. Alles andere ist freiwillig. Fehlt ein Sensor, entfällt nur die Prüfung, die ihn braucht.
+
+Der Wächter nutzt die Langzeitstatistik von Home Assistant. Deshalb:
+
+- Nur `sensor`-Entitäten mit Statistik eintragen. `number`- und `climate`-Entitäten haben keine. Für Offset und Raumsoll also den Sensor nehmen, der den Wert der Wärmepumpe anzeigt.
+- Bei Wärme, Strom, Laufzeiten, Starts und Abtauungen die Zähler eintragen, die immer weiterlaufen, nicht die Tageswerte.
+
+**Räume** als Liste `Name:Sensor:Wunschtemperatur`, getrennt durch Kommas:
+
+```
+Wohnzimmer:sensor.beispiel_wohnzimmer:21, Bad:sensor.beispiel_bad:22.5, Flur:sensor.beispiel_flur
+```
+
+Dezimalstellen mit Punkt. Ohne Temperatur prüft der Wächter nur, ob der Fühler noch Werte liefert.
+
+## Was täglich geprüft wird
+
+| Nr. | Prüfung | Gemeldet wird | Push |
+|---|---|---|---|
+| R1 | Heizpause | Vorlauf-Soll unter 20 °C, obwohl es draußen kälter als die Heizgrenze ist, ab 4 Stunden. Unterbrechungen bis 3 Stunden zählen als eine Pause | ja |
+| R2 | Sprung im Vorlauf-Soll | mindestens 3 K innerhalb einer Stunde, ohne dass Offset oder Raumsoll geändert wurde | – |
+| R3 | Viele Starts | mehr als 6 Verdichterstarts am Tag | – |
+| R4 | Raum zu kalt | an 2 Tagen in Folge im Mittel mehr als 1 K unter der Wunschtemperatur | ja |
+| R5 | Fühler tot | seit 24 Stunden keine Werte oder seit über einer Stunde nicht verfügbar | ja |
+| R6 | Einstellung geändert | Offset, Raumsoll oder E-Manager: steht nur in der Änderungsliste | – |
+| R7 | Heizstab lief | Laufzeit über 0 | ja |
+
+Die Grenzwerte lassen sich in den Einstellungen ändern. Die Heizgrenze ist die Einstellung *Heating limit temperature* aus dem Abschnitt *Load Forecast*.
+
+Hat ein Tag weniger als 20 Stunden Daten, prüft der Wächter nur die Fühler und zeigt „Daten unvollständig“.
+
+Jede Auffälligkeit wird **einmal** gemeldet. Ein Raum, der zu kalt bleibt, oder ein toter Fühler meldet sich erst wieder, wenn es zwischendurch in Ordnung war.
+
+## Wo die Ergebnisse stehen
+
+- **Seite *Geräte → Wärmepumpen-Wächter*:** letzte Prüfung, Wochenauswertung, frühere Meldungen, geänderte Einstellungen. *Gestern jetzt prüfen* startet die Prüfung sofort.
+- **Protokoll:** jede neue Auffälligkeit und jede geänderte Einstellung.
+- **Home Assistant:** `sensor.miniems_heat_pump_watch` zeigt die Zahl der Auffälligkeiten, das Attribut `findings` die Texte.
+- **Handy:** dringende Meldungen (Spalte Push) über [ntfy](https://ntfy.sh). Dazu das Thema unter *ntfy topic* eintragen und in der ntfy-App abonnieren. *Test-Push senden* auf der Seite prüft den Weg.
+
+!!! warning "Das ntfy-Thema ist wie ein Passwort"
+    Wer es kennt, kann mitlesen. Die Meldungen enthalten Raumnamen und Temperaturen und laufen über den eingetragenen Server. Ohne Thema wird nichts verschickt.
+
+## Wochenauswertung
+
+Ausgewertet wird die letzte volle Woche von Montag bis Sonntag. Nötig sind Wärme und Strom der Wärmepumpe und die Heizlaufzeit, für ein sauberes Ergebnis auch Laufzeiten von Warmwasser und Abtauung.
+
+- **Arbeitszahl** = Wärme / Strom.
+- **Nach Außentemperatur:** nur Stunden, in denen durchgehend geheizt wurde, ohne Warmwasser und Abtauen, in Schritten von 3 K. Eine Zeile erscheint ab 5 Stunden.
+- **Vergleich:** Mit einem Vergleichszeitraum (*Reference period*, höchstens 200 Tage) stehen daneben die Werte bei gleicher Außentemperatur. Dafür eignet sich ein Zeitraum, in dem nichts verstellt wurde.
+- **Heizstrom je Tag** mit Außentemperatur und PV-Ertrag. Der PV-Ertrag ist ein Maß für die Sonne, die das Haus mitheizt.
+
+Einzelne Wochen schwanken durch Sonne, Lüften und Wind. Aussagekräftig ist erst eine Abweichung, die über mehrere Wochen bleibt.

@@ -106,6 +106,7 @@
       "ev_mode": { "name": "EV Charging" },
       "ev_plan": { "name": "EV Plan" },
       "heating_offset": { "name": "Heating Offset" },
+      "heat_pump_watch": { "name": "Heat Pump Watch" },
       "fuse_headroom": { "name": "Fuse Headroom" },
       "best_start": { "name": "Best Start {device}" },
       "electricity_price": { "name": "Electricity Price" },

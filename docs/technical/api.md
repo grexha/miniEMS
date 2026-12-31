@@ -291,6 +291,24 @@ Rendert `heatpump.html`, den Tab „Wärmepumpe“.
 
 ---
 
+## `GET /api/hp_watch`
+
+Alles, was die Seite `GET /hpwatch` zeigt: letzte Prüfung (`day`, `complete`, `checked_at`,
+`findings`), `history` (gemeldete Auffälligkeiten), `changes` (geänderte Einstellungen),
+`weeks` (Wochenauswertungen), `error`. Das ntfy-Thema ist nicht enthalten, nur `notify.topic_set`.
+
+Ist der Wächter an, enthält `GET /api/status` die Kurzform `hp_watch` mit `count`.
+
+## `POST /api/hp_watch`
+
+- `{"action": "run"}` prüft den Vortag sofort. Schon gemeldete Auffälligkeiten werden nicht
+  noch einmal gemeldet.
+- `{"action": "test_push"}` schickt eine Testnachricht über ntfy.
+- 400 bei unbekannter `action`, 409 wenn der Wächter aus oder nicht eingerichtet ist,
+  502 wenn Home Assistant oder ntfy nicht antwortet.
+
+---
+
 ## `POST /api/hot_water/adhoc`
 
 Startet oder beendet eine Ad-hoc-Warmwasserladung und schreibt den Sollwert sofort.

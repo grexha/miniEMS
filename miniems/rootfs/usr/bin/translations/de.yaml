@@ -213,6 +213,8 @@ options_json_warning: "Diese Datei wird vom HA Supervisor verwaltet. Änderungen
 
 # Wärmepumpe / Warmwasser-Tab
 tab_heatpump: Wärmepumpe
+tab_hpwatch: Wärmepumpen-Wächter
+log_hp_watch: Wärmepumpen-Wächter
 ui_heatpump: Wärmepumpe – Warmwasser
 hw_hint: Warmwasser-Bereitung nach Fahrplan – günstigster Strom (Tarif, PV-Überschuss) geteilt durch den gelernten COP, ohne die Mindesttemperatur zu unterschreiten.
 hw_not_configured: Kein Boiler-Temperatursensor konfiguriert (Einstellungen → Heat Pump / Hot Water).

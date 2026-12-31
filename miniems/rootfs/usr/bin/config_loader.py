@@ -476,6 +476,42 @@ class Config:
     hw_setpoint_entity: str = ""
     # B8 – start advice: "Name:kWh:hours, …" (empty = none).
     flex_devices: str = ""
+    # Heat pump watch (heat_pump_watcher.py) – read-only, off by default. No
+    # entity defaults: which sensors exist depends on the installation.
+    hp_watch_enabled: bool = False
+    hp_watch_time: str = "06:30"
+    hp_watch_ambient_entity: str = ""
+    hp_watch_flow_setpoint_entity: str = ""
+    hp_watch_offset_entity: str = ""
+    hp_watch_room_setpoint_entity: str = ""
+    hp_watch_energy_manager_entity: str = ""
+    hp_watch_starts_entity: str = ""
+    hp_watch_heating_rod_entity: str = ""
+    # "Name:sensor.x:21.5, …" – the temperature is optional (no R4 check without).
+    hp_watch_rooms: str = ""
+    # The outdoor limit is heating_limit_temp_c above.
+    hp_watch_pause_setpoint_c: float = 20.0
+    hp_watch_pause_min_h: int = 4
+    hp_watch_jump_k: float = 3.0
+    hp_watch_max_starts: int = 6
+    hp_watch_room_delta_k: float = 1.0
+    # Weekly evaluation: lifetime counters.
+    hp_watch_thermal_entity: str = ""
+    hp_watch_power_entity: str = ""
+    hp_watch_hw_thermal_entity: str = ""
+    hp_watch_hw_power_entity: str = ""
+    hp_watch_heating_runtime_entity: str = ""
+    hp_watch_hw_runtime_entity: str = ""
+    hp_watch_defrost_runtime_entity: str = ""
+    hp_watch_defrosts_entity: str = ""
+    hp_watch_pv_entity: str = ""
+    # Period to compare with, YYYY-MM-DD, both days included (empty = none).
+    hp_watch_ref_start: str = ""
+    hp_watch_ref_end: str = ""
+    # ntfy: urgent findings only. Whoever knows the topic can read along.
+    hp_watch_notify_enabled: bool = True
+    hp_watch_ntfy_server: str = "https://ntfy.sh"
+    hp_watch_ntfy_topic: str = field(default="", metadata={"secret": True})
 
     @property
     def heat_pump_entities(self) -> list[str]:
@@ -734,6 +770,11 @@ def _validate(cfg: "Config") -> None:
         ("heating_sun_kwh", 0.0, 200.0),
         ("heating_comfort_min_c", 0.0, 25.0),
         ("heating_room_setpoint_c", 15.0, 26.0),
+        ("hp_watch_pause_setpoint_c", 5.0, 35.0),
+        ("hp_watch_pause_min_h", 1, 24),
+        ("hp_watch_jump_k", 0.5, 20.0),
+        ("hp_watch_max_starts", 1, 200),
+        ("hp_watch_room_delta_k", 0.1, 10.0),
     )
     for name, lo, hi in clamps:
         value = getattr(cfg, name)
@@ -767,10 +808,14 @@ def _validate(cfg: "Config") -> None:
             setattr(cfg, name, fallback)
     if cfg.ev_min_current_a > cfg.ev_max_current_a:
         cfg.ev_min_current_a = cfg.ev_max_current_a
-    for name, fallback in (("ev_departure_time", "07:00"), ("ev_morning_time", "06:00")):
+    for name, fallback in (("ev_departure_time", "07:00"), ("ev_morning_time", "06:00"),
+                           ("hp_watch_time", "06:30")):
         if parse_hhmm(getattr(cfg, name)) is None:
             _LOGGER.warning("%s = %r is not HH:MM – using %r", name, getattr(cfg, name), fallback)
             setattr(cfg, name, fallback)
+    if not cfg.hp_watch_ntfy_server.startswith(("https://", "http://")):
+        _LOGGER.warning("hp_watch_ntfy_server is not a web address – using https://ntfy.sh")
+        cfg.hp_watch_ntfy_server = "https://ntfy.sh"
     if cfg.fuse_guard_enabled and cfg.fuse_rated_a <= 0:
         _LOGGER.warning("fuse_guard_enabled but fuse_rated_a is 0 – the fuse guard stays off")
     if cfg.price_hysteresis_max_eur < cfg.price_hysteresis_min_eur:

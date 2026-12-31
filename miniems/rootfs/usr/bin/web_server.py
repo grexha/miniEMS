@@ -302,6 +302,7 @@ def create_app(
     heating: Any = None,         # HeatingController instance (B6)
     overrides: Any = None,       # OverrideStore (C2)
     entities: Any = None,        # ha_entities.EntityCache (C7)
+    hp_watch: Any = None,        # HeatPumpWatcher instance (read-only)
 ) -> FastAPI:
     """Create FastAPI app; status_store is the shared dict updated by EMS loop."""
     app = FastAPI(title="miniEMS", docs_url=None, redoc_url=None)
@@ -346,6 +347,8 @@ def create_app(
             data["control_mode"] = _control_mode()
         if overrides is not None:
             data["overrides"] = overrides.status(datetime.now().astimezone())
+        if hp_watch is not None and hp_watch.enabled:
+            data["hp_watch"] = hp_watch.status()
         return data
 
     # ── Phase C pages (C6 navigation: Jetzt / Plan / Geräte / Kosten / System) ──
@@ -359,7 +362,7 @@ def create_app(
         return handler
 
     for _route, _name in (("/plan", "plan"), ("/costs", "costs"), ("/consumers", "consumers"),
-                          ("/system", "system")):
+                          ("/system", "system"), ("/hpwatch", "hpwatch")):
         app.add_api_route(_route, _page(_name), methods=["GET"], response_class=HTMLResponse)
 
     # ── C2: overrides with an expiry ────────────────────────────────────
@@ -401,6 +404,40 @@ def create_app(
             return JSONResponse({"error": str(exc)}, status_code=400)
         _LOGGER.info("Override: %s", body)
         return JSONResponse(overrides.status(now))
+
+    # ── Heat pump watch (read-only) ─────────────────────────────────────
+
+    @app.get("/api/hp_watch")
+    async def api_hp_watch_get() -> JSONResponse:
+        if hp_watch is None:
+            return JSONResponse({"error": "heat pump watch not available"}, status_code=409)
+        return JSONResponse(hp_watch.details())
+
+    @app.post("/api/hp_watch")
+    async def api_hp_watch_post(request: Request) -> JSONResponse:
+        """{"action": "run"} checks yesterday now, {"action": "test_push"} sends
+        a test message."""
+        if hp_watch is None or not hp_watch.enabled or not hp_watch.configured:
+            return JSONResponse({"error": "heat pump watch is off or not configured"},
+                                status_code=409)
+        try:
+            body = await request.json()
+        except Exception:
+            body = None
+        action = body.get("action") if isinstance(body, dict) else None
+        if action == "run":
+            try:
+                return JSONResponse(await hp_watch.run(datetime.now().astimezone()))
+            except Exception as exc:
+                _LOGGER.warning("Heat pump watch: manual check failed: %s", exc)
+                return JSONResponse({"error": f"check failed: {exc}"}, status_code=502)
+        if action == "test_push":
+            if not config.hp_watch_ntfy_topic:
+                return JSONResponse({"error": "no ntfy topic set"}, status_code=409)
+            if await hp_watch.test_push():
+                return JSONResponse({"status": "sent"})
+            return JSONResponse({"error": "ntfy did not accept the message"}, status_code=502)
+        return JSONResponse({"error": "action must be 'run' or 'test_push'"}, status_code=400)
 
     # ── C7: entity picker ──────────────────────────────────────────────
 

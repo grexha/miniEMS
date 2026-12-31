@@ -213,6 +213,8 @@ options_json_warning: "This file is managed by the HA Supervisor. Changes may be
 
 # Heat pump / hot water tab
 tab_heatpump: Heat Pump
+tab_hpwatch: Heat pump watch
+log_hp_watch: Heat pump watch
 ui_heatpump: Heat Pump – Hot Water
 hw_hint: Hot-water heating by schedule – cheapest electricity (tariff, PV surplus) divided by the learned COP, never below the minimum temperature.
 hw_not_configured: No boiler temperature sensor configured (Settings → Heat Pump / Hot Water).

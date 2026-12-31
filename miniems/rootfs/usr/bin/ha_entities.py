@@ -27,6 +27,7 @@ CACHE_SEC = 60
 _POWER = ("W", "kW")
 _ENERGY = ("kWh", "Wh", "MWh")
 _TEMP = ("°C", "K")
+_HOURS = ("h", "min", "s")
 
 # field → (domains, units or None)
 FIELD_FILTERS: dict[str, tuple[tuple[str, ...], tuple[str, ...] | None]] = {
@@ -73,6 +74,22 @@ FIELD_FILTERS: dict[str, tuple[tuple[str, ...], tuple[str, ...] | None]] = {
     "heating_offset_entity": (("number",), None),
     "heating_surplus_entity": (("number",), None),
     "heating_room_temp_entity": (("sensor",), _TEMP),
+    "hp_watch_ambient_entity": (("sensor",), _TEMP),
+    "hp_watch_flow_setpoint_entity": (("sensor",), _TEMP),
+    "hp_watch_offset_entity": (("sensor",), _TEMP),
+    "hp_watch_room_setpoint_entity": (("sensor",), _TEMP),
+    "hp_watch_energy_manager_entity": (("sensor", "select", "switch", "binary_sensor"), None),
+    "hp_watch_starts_entity": (("sensor",), None),
+    "hp_watch_heating_rod_entity": (("sensor",), _HOURS),
+    "hp_watch_thermal_entity": (("sensor",), _ENERGY),
+    "hp_watch_power_entity": (("sensor",), _ENERGY),
+    "hp_watch_hw_thermal_entity": (("sensor",), _ENERGY),
+    "hp_watch_hw_power_entity": (("sensor",), _ENERGY),
+    "hp_watch_heating_runtime_entity": (("sensor",), _HOURS),
+    "hp_watch_hw_runtime_entity": (("sensor",), _HOURS),
+    "hp_watch_defrost_runtime_entity": (("sensor",), _HOURS),
+    "hp_watch_defrosts_entity": (("sensor",), None),
+    "hp_watch_pv_entity": (("sensor",), _ENERGY),
 }
 # Comma-separated lists: every element is checked with this filter.
 LIST_FILTERS: dict[str, tuple[tuple[str, ...], tuple[str, ...] | None]] = {

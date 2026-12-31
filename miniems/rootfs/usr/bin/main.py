@@ -14,6 +14,7 @@ from battery_capability import BatteryCapabilityTracker
 from config_loader import load_config
 from consumption_model import ConsumptionModel
 from heat_pump_recorder import HeatPumpRecorder
+from heat_pump_watcher import HeatPumpWatcher
 from history_backfill import backfill_daily_stats
 from load_forecast import HourlyLoadRecorder, LoadForecaster
 from cost_optimizer import CostOptimizer
@@ -178,9 +179,12 @@ async def main() -> None:
         store=store,
         overrides=overrides,
     )
+    # Read-only: gets no service caller, runs apart from the EMS loop.
+    hp_watch = HeatPumpWatcher(cfg, store, event_log, entity_cache.states)
+    await hp_watch.restore()
     app = create_app(status_store, cfg, supervisor_token, store,
                      hot_water=hot_water, inverter=inverter, ev=ev, heating=heating,
-                     overrides=overrides, entities=entity_cache)
+                     overrides=overrides, entities=entity_cache, hp_watch=hp_watch)
 
     await install_integration()
     await backfill_daily_stats(cfg, store)
@@ -213,6 +217,9 @@ async def main() -> None:
     ]
     if resources.guard is not None:
         tasks.append(asyncio.create_task(fuse_loop(controller, cfg.fuse_poll_sec), name="fuse_loop"))
+
+    if hp_watch.enabled:
+        tasks.append(asyncio.create_task(hp_watch.loop(), name="hp_watch"))
 
     loop = asyncio.get_running_loop()
 

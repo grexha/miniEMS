@@ -841,6 +841,35 @@ class MiniEMSNextActionSensor(MiniEMSSensor):
         return super(MiniEMSSensor, self).available and self.coordinator.data is not None
 
 
+HP_WATCH_DESCRIPTION = MiniEMSSensorDescription(
+    key="miniems_heat_pump_watch",
+    translation_key="heat_pump_watch",
+    status_key="hp_watch",
+    state_class=SensorStateClass.MEASUREMENT,
+    icon="mdi:heat-pump-outline",
+)
+
+
+class MiniEMSHeatPumpWatchSensor(MiniEMSSensor):
+    """Number of findings of the latest daily check, the texts as attribute."""
+
+    def _watch(self) -> dict[str, Any]:
+        block = (self.coordinator.data or {}).get("hp_watch")
+        return block if isinstance(block, dict) else {}
+
+    @property
+    def native_value(self) -> Any:
+        return self._watch().get("count")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        w = self._watch()
+        lang = _lang(self.hass)
+        return {"findings": [f["text"].get(lang) for f in w.get("findings") or []],
+                "day": w.get("day"), "data_complete": w.get("complete"),
+                "checked_at": w.get("checked_at"), "error": w.get("error")}
+
+
 class MiniEMSBestStartSensor(MiniEMSSensor):
     """B8: one appliance's best start time (timestamp)."""
 
@@ -902,7 +931,8 @@ async def async_setup_entry(
                 coordinator, description, device_info)
             for description in SENSOR_DESCRIPTIONS
         ]
-        + [MiniEMSNextActionSensor(coordinator, NEXT_ACTION_DESCRIPTION, device_info)]
+        + [MiniEMSNextActionSensor(coordinator, NEXT_ACTION_DESCRIPTION, device_info),
+           MiniEMSHeatPumpWatchSensor(coordinator, HP_WATCH_DESCRIPTION, device_info)]
         + [MiniEMSEnergyPlanSensor(coordinator, ENERGY_PLAN_DESCRIPTION, device_info),
            MiniEMSHotWaterSensor(coordinator, HOT_WATER_DESCRIPTION, device_info),
            MiniEMSHotWaterPlanSensor(coordinator, HOT_WATER_PLAN_DESCRIPTION, device_info)]

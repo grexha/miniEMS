@@ -111,3 +111,16 @@ async def test_daily_cost_resets_at_local_midnight(hass, aioclient_mock, caplog,
     assert today.attributes["last_reset"] == "2026-12-28T00:00:00+01:00"
     assert "last_reset" not in hass.states.get("sensor.miniems_week_grid_cost_eur").attributes
     assert "is using state class" not in caplog.text
+
+
+async def test_heat_pump_watch_sensor(hass, aioclient_mock):
+    status = _status() | {"hp_watch": {
+        "count": 1, "day": "2025-02-12", "complete": True, "checked_at": None, "error": None,
+        "findings": [{"rule": "R3", "urgent": False, "text": {"de": "Beispiel", "en": "Example"}}]}}
+    aioclient_mock.get(f"{URL}/api/status", json=status)
+    entry = MockConfigEntry(domain="miniems", data={"base_url": URL}, unique_id="miniems")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    state = hass.states.get("sensor.miniems_heat_pump_watch")
+    assert state.state == "1" and state.attributes["findings"] == ["Example"]

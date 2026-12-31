@@ -165,6 +165,47 @@ async def get_daily_statistics(
     return _unwrap(responses[0], "recorder/statistics_during_period") or {}
 
 
+async def get_hourly_statistics(
+    statistic_ids: list[str], start: datetime, end: datetime, long_lived_token: str = "",
+) -> dict[str, list[dict[str, Any]]]:
+    """Like get_daily_statistics(), in hour buckets and with min/max. HA
+    converts to kWh, °C and hours, whatever unit the sensors report."""
+    responses = await _run([{
+        "type": "recorder/statistics_during_period",
+        "start_time": start.isoformat(),
+        "end_time": end.isoformat(),
+        "statistic_ids": statistic_ids,
+        "period": "hour",
+        "types": ["change", "mean", "min", "max"],
+        "units": {"energy": "kWh", "temperature": "°C", "duration": "h"},
+    }], long_lived_token)
+    return _unwrap(responses[0], "recorder/statistics_during_period") or {}
+
+
+async def get_state_history(
+    entity_ids: list[str], start: datetime, end: datetime, long_lived_token: str = "",
+) -> dict[str, list[dict[str, Any]]]:
+    """State changes from the recorder, compressed: `{entity: [{"s": state,
+    "lc"/"lu": unix seconds}, …]}`, the first one being the state at `start`."""
+    responses = await _run([{
+        "type": "history/history_during_period",
+        "start_time": start.isoformat(),
+        "end_time": end.isoformat(),
+        "entity_ids": entity_ids,
+        "include_start_time_state": True,
+        "significant_changes_only": False,
+        "minimal_response": True,
+        "no_attributes": True,
+    }], long_lived_token)
+    return _unwrap(responses[0], "history/history_during_period") or {}
+
+
+async def get_language(long_lived_token: str = "") -> str:
+    """Home Assistant's configured language, e.g. "de"."""
+    responses = await _run([{"type": "get_config"}], long_lived_token)
+    return str((_unwrap(responses[0], "get_config") or {}).get("language") or "en")
+
+
 async def get_registry_snapshot(
     long_lived_token: str = "",
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:

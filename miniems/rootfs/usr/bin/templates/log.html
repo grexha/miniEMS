@@ -78,6 +78,9 @@
       return (key && T[key]) ? T[key] : reason;
     }
 
+    // Heat pump watch: findings and changed settings, without battery values.
+    const isWatch = (e) => e.entry_type === 'hp_watch' || e.entry_type === 'hp_watch_change';
+
     function renderEntryMode(e) {
       if (e.entry_type === 'price_change') {
         return `<td class="log-price-change">&#8364; ${T.log_price_change || 'Price Change'}</td>`;
@@ -87,6 +90,7 @@
         return `<td><span class="log-hw">&#128703; ${T.log_hw || 'Hot water'}</span> ` +
           `<span class="mode-badge ${fmtMode(e.mode)} log-table-mode">${esc(e.mode || '')}</span></td>`;
       }
+      if (isWatch(e)) return `<td>${T.log_hp_watch || 'Heat pump watch'}</td>`;
       if (e.mode) {
         return `<td><span class="mode-badge ${fmtMode(e.mode)} log-table-mode">${esc(e.mode)}</span></td>`;
       }
@@ -174,8 +178,8 @@
               <td>${fmtDateTime(e.timestamp)}</td>
               ${renderEntryReason(e)}
               ${renderEntryPrice(e)}
-              <td>${fmt(e.battery_kwh_freetochange, 2)}</td>
-              <td>${fmt(e.battery_kwh_useable, 2)}</td>
+              <td>${isWatch(e) ? '–' : fmt(e.battery_kwh_freetochange, 2)}</td>
+              <td>${isWatch(e) ? '–' : fmt(e.battery_kwh_useable, 2)}</td>
               <td>${e.predicted_load_kwh !== null ? fmt(e.predicted_load_kwh, 2) : '–'}</td>
             </tr>`).join('')}
           </tbody>

@@ -277,3 +277,23 @@ class TestLongLivedTokenFallback:
         monkeypatch.setattr(ha_ws_api.aiohttp, "ClientSession", _ScriptedSessions([rejected]))
         with pytest.raises(HAWebSocketError, match="no long-lived token"):
             await get_energy_prefs()   # long_lived_token defaults to ""
+
+
+class TestHeatPumpWatchQueries:
+    async def test_hourly_statistics_command(self, monkeypatch):
+        from datetime import datetime, timezone
+        session = _ok_session({"sensor.a": []})
+        monkeypatch.setattr(ha_ws_api.aiohttp, "ClientSession", _ScriptedSessions([session]))
+        t = datetime(2025, 1, 1, tzinfo=timezone.utc)
+        assert await ha_ws_api.get_hourly_statistics(["sensor.a"], t, t) == {"sensor.a": []}
+        sent = session._ws.sent[1]
+        assert sent["type"] == "recorder/statistics_during_period" and sent["period"] == "hour"
+        assert {"min", "max"} <= set(sent["types"]) and sent["units"]["energy"] == "kWh"
+
+    async def test_history_and_language(self, monkeypatch):
+        from datetime import datetime, timezone
+        monkeypatch.setattr(ha_ws_api.aiohttp, "ClientSession",
+                            _ScriptedSessions([_ok_session(None), _ok_session({"language": "de"})]))
+        t = datetime(2025, 1, 1, tzinfo=timezone.utc)
+        assert await ha_ws_api.get_state_history(["sensor.a"], t, t) == {}
+        assert await ha_ws_api.get_language() == "de"
