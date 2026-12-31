@@ -28,6 +28,8 @@ from device_profile import load_profiles
 from device_registry import RegistrySnapshot
 from device_resolver import profile_status, resolve_class
 from energy_dashboard import parse_energy_prefs
+from heat_pump_review import ReviewError
+from heat_pump_watcher import parse_day
 from ha_entities import candidates as entity_candidates, entity_fields, validate as validate_entities
 from legacy_entity_fields import heat_pump_overrides, inverter_overrides
 from overrides import OverrideError
@@ -431,7 +433,8 @@ def create_app(
     @app.post("/api/hp_watch")
     async def api_hp_watch_post(request: Request) -> JSONResponse:
         """{"action": "run"} checks yesterday now, {"action": "test_push"} sends
-        a test message."""
+        a test message, {"action": "review", "from": …, "to": …} checks a past
+        period in the background, {"action": "review_cancel"} stops that."""
         if hp_watch is None or not hp_watch.enabled or not hp_watch.configured:
             return JSONResponse({"error": "heat pump watch is off or not configured"},
                                 status_code=409)
@@ -452,7 +455,19 @@ def create_app(
             if await hp_watch.test_push():
                 return JSONResponse({"status": "sent"})
             return JSONResponse({"error": "ntfy did not accept the message"}, status_code=502)
-        return JSONResponse({"error": "action must be 'run' or 'test_push'"}, status_code=400)
+        if action == "review":
+            try:
+                hp_watch.review.start(parse_day(str(body.get("from") or "")),
+                                      parse_day(str(body.get("to") or "")),
+                                      datetime.now().astimezone())
+            except ReviewError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=400)
+            return JSONResponse(hp_watch.review.status())
+        if action == "review_cancel":
+            await hp_watch.review.cancel()
+            return JSONResponse(hp_watch.review.status())
+        return JSONResponse({"error": "action must be 'run', 'test_push', 'review' or "
+                                      "'review_cancel'"}, status_code=400)
 
     # ── C7: entity picker ──────────────────────────────────────────────
 

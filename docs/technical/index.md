@@ -27,6 +27,7 @@ Dieser Abschnitt dokumentiert das interne Design von miniEMS v1.5.3 für Entwick
 | `inverter_controller.py` | Schreibt Lade-/Entladesteuerung an Wechselrichter-Entities |
 | `heat_pump_watch.py` | Wärmepumpen-Wächter: Regeln und Wochenauswertung, reine Berechnung |
 | `heat_pump_watcher.py` | Wärmepumpen-Wächter: Daten holen, täglicher Lauf, Meldungen; nur lesend |
+| `heat_pump_review.py` | Wärmepumpen-Wächter: Rückblick auf einen vergangenen Zeitraum; nur lesend |
 | `web_server.py` | FastAPI; liefert Dashboard, Einstellungen, Log und `/api/status` |
 | `templates/dashboard.html` | Dashboard-Jinja2-Template mit JavaScript-Auto-Refresh |
 | `templates/settings.html` | Einstellungsformular-Jinja2-Template |

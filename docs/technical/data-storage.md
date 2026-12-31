@@ -197,12 +197,13 @@ festgelegt (Standard: 30 Tage).
 ### Tabelle `kv_state`
 
 Kleiner Zustand, der Neustarts überstehen muss: `key`, `value` (JSON), `updated_at`. Der
-Wärmepumpen-Wächter (seit v4.4.0) nutzt zwei Schlüssel:
+Wärmepumpen-Wächter (seit v4.4.0) nutzt drei Schlüssel:
 
 | Schlüssel | Inhalt |
 |---|---|
 | `hp_watch` | letzte Prüfung, schon gemeldete Auffälligkeiten, frühere Meldungen, geänderte Einstellungen, Wochenauswertungen, noch nicht verschickte Push-Texte |
 | `hp_watch_reference` | Auswertung des Vergleichszeitraums, damit sie nicht jede Woche neu gerechnet wird |
+| `hp_watch_review` | Ergebnis des letzten Rückblicks (seit v4.5.0) |
 
 ---
 

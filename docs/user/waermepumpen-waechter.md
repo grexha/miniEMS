@@ -154,3 +154,12 @@ Ausgewertet wird die letzte volle Woche von Montag bis Sonntag. Welche Zähler d
 - **Heizstrom je Tag** mit Außentemperatur und PV-Ertrag. Der PV-Ertrag ist ein Maß für die Sonne, die das Haus mitheizt.
 
 Einzelne Wochen schwanken durch Sonne, Lüften und Wind. Aussagekräftig ist erst eine Abweichung, die über mehrere Wochen bleibt.
+
+## Rückblick
+
+Seit v4.5.0 prüft der Wächter auf Wunsch auch einen vergangenen Zeitraum: auf der Seite *Geräte → Wärmepumpen-Wächter* unter *Rückblick* Von und Bis wählen und *Zeitraum prüfen* klicken. Möglich sind höchstens 200 Tage, der letzte Tag ist gestern. Das dauert je nach Zeitraum und Rechner etwas und lässt sich abbrechen.
+
+- **Geprüft werden** Heizpausen (R1), Sprünge (R2), Starts (R3), zu kalte Räume (R4) und der Heizstab (R7), mit den heutigen Grenzwerten und Wunschtemperaturen. Tote Fühler (R5) und geänderte Einstellungen (R6) gehören nicht dazu.
+- **Tage mit Daten:** Die Tabelle zeigt je Prüfung, an wie vielen Tagen es Daten gab. Ein Strich bedeutet: nicht geprüft, nicht „alles in Ordnung“.
+- **Fehlende Wochen** werden in die Wochenauswertung nachgetragen, sofern es Statistik zu Wärme und Strom gibt. Aufbewahrt werden 60 Wochen. Die Aufteilung nach Außentemperatur gibt es erst ab dem Tag, an dem der Laufzeitzähler Statistik hat.
+- **Ohne Nebenwirkungen:** kein Push, keine Protokolleinträge, der Sensor in Home Assistant bleibt gleich. Ein Abbruch ändert nichts. Gespeichert wird nur das letzte Ergebnis.

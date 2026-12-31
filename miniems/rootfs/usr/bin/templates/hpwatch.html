@@ -21,6 +21,18 @@
     <button class="btn-secondary" id="btn-push"></button>
     <span id="watch-msg" class="save-msg"></span>
   </p>
+  <div id="review" hidden>
+    <p class="section-title" id="rv-title"></p>
+    <p class="muted" id="rv-hint"></p>
+    <p>
+      <label><span id="rv-from-l"></span> <input class="field-input" type="date" id="rv-from" style="width:auto"></label>
+      <label><span id="rv-to-l"></span> <input class="field-input" type="date" id="rv-to" style="width:auto"></label>
+      <button class="btn-secondary" id="rv-start"></button>
+      <button class="btn-secondary" id="rv-cancel" hidden></button>
+      <span id="rv-msg" class="save-msg"></span>
+    </p>
+    <div id="rv-result"></div>
+  </div>
   <footer>{{ translations.footer or 'miniEMS v' }}{{ version }} &middot; Home Assistant Add-on</footer>
   <script>
     const P = MiniEMSPages, de = P.de, esc = P.esc;
@@ -69,6 +81,34 @@
           w.daily.map((x) => [day(x.day), P.num(x.ambient_c), P.num(x.heating_kwh), P.num(x.pv_kwh)]))}`;
     }
 
+    const RULES = { R1: L('Heizpause', 'Heating pause'), R2: L('Sprung im Vorlauf-Soll', 'Jump in the flow setpoint'),
+      R3: L('Viele Starts', 'Many starts'), R4: L('Raum zu kalt', 'Room too cold'), R7: L('Heizstab lief', 'Heating rod ran') };
+    let reviewTimer = null, reviewWasRunning = false;
+
+    function review(r) {
+      const running = r.state === 'running', msg = document.getElementById('rv-msg');
+      document.getElementById('rv-start').disabled = running;
+      document.getElementById('rv-cancel').hidden = !running;
+      if (running) { msg.className = 'save-msg'; msg.textContent = `${L('prüfe', 'checking')} … ${r.progress} %`; }
+      else if (r.state === 'error') { msg.className = 'save-msg err'; msg.textContent = `${L('Fehlgeschlagen', 'Failed')}: ${r.error}`; }
+      else if (reviewWasRunning) {
+        msg.className = 'save-msg ok';
+        msg.textContent = r.state === 'cancelled' ? L('abgebrochen, nichts geändert', 'cancelled, nothing changed') : L('✓ geprüft', '✓ checked');
+      }
+      reviewWasRunning = running;
+      clearTimeout(reviewTimer);
+      if (running) reviewTimer = setTimeout(refresh, 2000);
+      const x = r.result;
+      document.getElementById('rv-result').innerHTML = !x ? '' : `
+        <p>${day(x.from)} – ${day(x.to)}: ${x.days} ${L('Tage geprüft', 'days checked')}${x.weeks_added ? `, ${x.weeks_added} ${L('Wochen nachgetragen', 'weeks added')}` : ''}</p>
+        ${x.incomplete.length ? `<details><summary class="muted">${x.incomplete.length} ${L('Tage mit zu wenig Daten, nicht geprüft', 'days with too little data, not checked')}</summary><p class="muted">${x.incomplete.map(day).join(', ')}</p></details>` : ''}
+        ${table([L('Prüfung', 'Check'), L('Auffälligkeiten', 'Findings'), L('Tage mit Daten', 'Days with data')],
+          x.rules.map((q) => [RULES[q.rule] || esc(q.rule), q.days ? q.count : '–', q.days]))}
+        ${x.findings.length ? table([L('Tag', 'Day'), L('Auffälligkeit', 'Finding')],
+          x.findings.map((f) => [f.until !== f.day ? `${day(f.day)} – ${day(f.until)}` : day(f.day), text(f)]))
+          : x.days ? `<p>✓ ${L('Keine Auffälligkeiten.', 'Nothing unusual.')}</p>` : ''}`;
+    }
+
     function render(d) {
       if (!d.enabled || !d.configured) {
         document.getElementById('page').innerHTML = `<p>${!d.enabled
@@ -78,6 +118,8 @@
         return;
       }
       document.getElementById('watch-actions').hidden = false;
+      document.getElementById('review').hidden = false;
+      review(d.review);
       document.getElementById('btn-push').hidden = !(d.notify.enabled && d.notify.topic_set);
       const weeks = d.weeks || [];
       document.getElementById('page').innerHTML = `
@@ -119,6 +161,26 @@
     document.getElementById('btn-push').textContent = L('Test-Push senden', 'Send test push');
     document.getElementById('btn-run').onclick = () => act('run', L('prüfe …', 'checking …'), L('✓ geprüft', '✓ checked'));
     document.getElementById('btn-push').onclick = () => act('test_push', L('sende …', 'sending …'), L('✓ gesendet', '✓ sent'));
+
+    const iso = (back) => { const t = new Date(); t.setDate(t.getDate() - back);
+      return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+    const from = document.getElementById('rv-from'), to = document.getElementById('rv-to');
+    from.value = iso(30); to.value = iso(1); from.max = to.max = iso(1);
+    document.getElementById('rv-title').textContent = L('Rückblick', 'Looking back');
+    document.getElementById('rv-hint').textContent = L(
+      'Prüft einen vergangenen Zeitraum (höchstens 200 Tage) mit den heutigen Grenzwerten und trägt fehlende Wochen nach. Ohne Push und ohne Protokolleinträge.',
+      'Checks a past period (at most 200 days) with today\'s limits and adds missing weeks. No push, no log entries.');
+    document.getElementById('rv-from-l').textContent = L('Von', 'From');
+    document.getElementById('rv-to-l').textContent = L('Bis', 'To');
+    document.getElementById('rv-start').textContent = L('Zeitraum prüfen', 'Check period');
+    document.getElementById('rv-cancel').textContent = L('Abbrechen', 'Cancel');
+    async function reviewAct(body) {
+      const msg = document.getElementById('rv-msg');
+      try { await P.post('api/hp_watch', body); reviewWasRunning = true; await refresh(); }
+      catch (e) { msg.className = 'save-msg err'; msg.textContent = e.message; }
+    }
+    document.getElementById('rv-start').onclick = () => reviewAct({ action: 'review', from: from.value, to: to.value });
+    document.getElementById('rv-cancel').onclick = () => reviewAct({ action: 'review_cancel' });
     refresh();
     setInterval(refresh, 60000);
   </script>

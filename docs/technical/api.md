@@ -295,7 +295,7 @@ Rendert `heatpump.html`, den Tab „Wärmepumpe“.
 
 Alles, was die Seite `GET /hpwatch` zeigt: letzte Prüfung (`day`, `complete`, `checked_at`,
 `findings`), `history` (gemeldete Auffälligkeiten), `changes` (geänderte Einstellungen),
-`weeks` (Wochenauswertungen), `error`. Das ntfy-Thema ist nicht enthalten, nur `notify.topic_set`.
+`weeks` (Wochenauswertungen), `review` (Rückblick: `state`, `progress`, `error`, `result`), `error`. Das ntfy-Thema ist nicht enthalten, nur `notify.topic_set`.
 
 Ist der Wächter an, enthält `GET /api/status` die Kurzform `hp_watch` mit `count`.
 
@@ -304,7 +304,10 @@ Ist der Wächter an, enthält `GET /api/status` die Kurzform `hp_watch` mit `cou
 - `{"action": "run"}` prüft den Vortag sofort. Schon gemeldete Auffälligkeiten werden nicht
   noch einmal gemeldet.
 - `{"action": "test_push"}` schickt eine Testnachricht über ntfy.
-- 400 bei unbekannter `action`, 409 wenn der Wächter aus oder nicht eingerichtet ist,
+- `{"action": "review", "from": "2025-01-01", "to": "2025-01-31"}` prüft einen vergangenen
+  Zeitraum im Hintergrund (höchstens 200 Tage, bis gestern). Der Fortschritt steht in `review`.
+- `{"action": "review_cancel"}` bricht den Rückblick ab.
+- 400 bei unbekannter `action` oder ungültigem Zeitraum, 409 wenn der Wächter aus oder nicht eingerichtet ist,
   502 wenn Home Assistant oder ntfy nicht antwortet.
 
 ---

@@ -1,5 +1,14 @@
 <!-- https://developers.home-assistant.io/docs/add-ons/presentation#keeping-a-changelog -->
 
+## 4.5.0
+
+### Added
+
+- **Wärmepumpen-Wächter: Rückblick.** Unter „Geräte → Wärmepumpen-Wächter“ lässt sich
+  ein vergangener Zeitraum (höchstens 200 Tage) prüfen. Fehlende Wochen kommen
+  in die Wochenauswertung. Nur lesend, ohne Push und ohne Protokolleinträge.
+- Die Wochenauswertung bewahrt 60 statt 26 Wochen auf.
+
 ## 4.4.1
 
 ### Fixed

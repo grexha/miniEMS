@@ -152,3 +152,12 @@ The last full week from Monday to Sunday is evaluated.
 - **Heating electricity per day** with outdoor temperature and PV yield. The PV yield indicates how much the sun helped to heat the house.
 
 Single weeks vary with sun, airing and wind. Only a deviation that lasts for several weeks means something.
+
+## Looking back
+
+Since v4.5.0 the watch can also check a past period: on the page *Devices → Heat pump watch* under *Looking back*, choose From and To and click *Check period*. At most 200 days are possible, ending yesterday at the latest. Depending on the period and the computer this takes a while, and it can be cancelled.
+
+- **Checked are** heating pauses (R1), jumps (R2), starts (R3), cold rooms (R4) and the heating rod (R7), with today's limits and wanted temperatures. Dead sensors (R5) and changed settings (R6) are not included.
+- **Days with data:** the table shows for each check on how many days there was data. A dash means not checked, not "all fine".
+- **Missing weeks** are added to the weekly evaluation if there are statistics for heat and electricity. 60 weeks are kept. The breakdown by outdoor temperature only exists from the day the runtime counter has statistics.
+- **No side effects:** no push, no log entries, the sensor in Home Assistant stays the same. Cancelling changes nothing. Only the latest result is stored.

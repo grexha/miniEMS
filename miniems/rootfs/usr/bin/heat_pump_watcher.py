@@ -21,6 +21,7 @@ import aiohttp
 import ha_ws_api
 from config_loader import parse_hhmm
 from event_log import LogEntry
+from heat_pump_review import HeatPumpReview
 from heat_pump_watch import (
     PERSISTENT_RULES,
     Finding,
@@ -55,7 +56,7 @@ EARLIEST_RUN = time(0, 20)
 KEEP_REPORTED_DAYS = 60
 KEEP_FINDINGS = 60
 KEEP_CHANGES = 60
-KEEP_WEEKS = 26
+KEEP_WEEKS = 60           # more than a year
 MAX_REFERENCE_DAYS = 200
 
 # role → Config field. Everything is optional; a rule without its entity is silent.
@@ -79,6 +80,7 @@ ROLE_FIELDS = {
 # Only the daily checks need these; the weekly evaluation needs the rest.
 _DAILY_ROLES = ("ambient", "flow_setpoint", "offset", "room_setpoint", "starts", "heating_rod")
 _CHANGE_ROLES = ("offset", "room_setpoint", "energy_manager")
+_WEEKLY_NEEDS = frozenset({"thermal", "power", "ambient", "heating_runtime"})
 # Must keep reporting (R5); the others may stay unchanged for days.
 _LIVE_ROLES = ("ambient", "flow_setpoint")
 
@@ -108,6 +110,7 @@ class HeatPumpWatcher:
         self._data: dict[str, Any] = {}
         self._error: str | None = None
         self._retry_at: datetime | None = None
+        self.review = HeatPumpReview(self)
         self.rooms, bad = parse_rooms(cfg.hp_watch_rooms)
         for part in bad:
             _LOGGER.warning("hp_watch_rooms: %r not understood (Name:sensor.x:21) – ignored", part)
@@ -134,6 +137,14 @@ class HeatPumpWatcher:
             room_delta_k=c.hp_watch_room_delta_k,
         )
 
+    @property
+    def store(self) -> "EnergyStore":
+        return self._store
+
+    def daily_roles(self) -> dict[str, str]:
+        return {r: e for r, e in self._roles().items()
+                if r in _DAILY_ROLES or r.startswith("room:")}
+
     def _roles(self) -> dict[str, str]:
         roles = {r: e for r, f in ROLE_FIELDS.items() if (e := getattr(self._cfg, f).strip())}
         roles.update({room_role(r): r.entity_id for r in self.rooms})
@@ -150,6 +161,7 @@ class HeatPumpWatcher:
     async def restore(self) -> None:
         data = await self._store.get_state(STATE_KEY)
         self._data = data if isinstance(data, dict) else {}
+        await self.review.restore()
 
     async def _save(self) -> None:
         await self._store.set_state(STATE_KEY, self._data)
@@ -180,6 +192,7 @@ class HeatPumpWatcher:
             "changes": self._data.get("changes") or [],
             "weeks": self._data.get("weeks") or [],
             "reference_set": self._reference() is not None,
+            "review": self.review.status(),
         }
 
     # ── Loop ─────────────────────────────────────────────────────────────
@@ -230,9 +243,8 @@ class HeatPumpWatcher:
         cfg, llt = self._cfg, self._cfg.long_lived_token
         day = now.date() - timedelta(days=1)
         roles = self._roles()
-        wanted = {r: e for r, e in roles.items() if r in _DAILY_ROLES or r.startswith("room:")}
         # Up to now: a pause over midnight is reported with its real length.
-        hours = await self._hours(wanted, day - timedelta(days=WINDOW_DAYS - 1), now.date())
+        hours = await self.hours(self.daily_roles(), day - timedelta(days=WINDOW_DAYS - 1), now.date())
 
         states_raw = await self._states()
         if states_raw is None:
@@ -280,7 +292,7 @@ class HeatPumpWatcher:
 
     # ── Data ─────────────────────────────────────────────────────────────
 
-    async def _hours(self, roles: dict[str, str], first: date, last: date) -> Hours:
+    async def hours(self, roles: dict[str, str], first: date, last: date) -> Hours:
         """Hour rows of ``first`` … ``last`` (both included)."""
         out: Hours = {}
         ids = sorted(set(roles.values()))
@@ -399,27 +411,76 @@ class HeatPumpWatcher:
 
     async def _weekly(self, day: date, roles: dict[str, str]) -> None:
         """The last full week, Monday to Sunday, once."""
-        if not {"thermal", "power", "ambient", "heating_runtime"} <= set(roles):
+        if not _WEEKLY_NEEDS <= set(roles):
             return
         last = day - timedelta(days=(day.weekday() + 1) % 7)   # the latest Sunday ≤ day
         first = last - timedelta(days=6)
-        ref_range = self._reference()
-        ref_key = [str(d) for d in ref_range] if ref_range else None
-        weeks = self._data.get("weeks") or []
-        if weeks and weeks[0]["from"] == str(first) and weeks[0].get("reference") == ref_key:
+        if self._evaluated(first):
             return
-        wanted = {r: e for r, e in roles.items() if not r.startswith("room:")}
-        week = evaluate_period(await self._hours(wanted, first, last), first, last, self.limits)
-        if not week["days"]:
+        week = await self.evaluate_week(first)
+        if week is None:
             return
-        week["reference"] = ref_key
-        week["comparison"] = None
-        # A week inside the reference period would be compared with itself.
-        if ref_range and not (first <= ref_range[1] and last >= ref_range[0]):
-            week["comparison"] = compare(week, await self._reference_result(ref_range, wanted))
-        self._data["weeks"] = ([week] + [w for w in weeks if w["from"] != str(first)])[:KEEP_WEEKS]
+        self._merge_weeks([week])
         await self._save()
         _LOGGER.info("Heat pump watch: week %s – %s evaluated", first, last)
+
+    def _reference_key(self) -> list[str] | None:
+        ref_range = self._reference()
+        return [str(d) for d in ref_range] if ref_range else None
+
+    def _evaluated(self, monday: date) -> bool:
+        """Already there, and against the current reference period?"""
+        key = self._reference_key()
+        return any(w["from"] == str(monday) and w.get("reference") == key
+                   for w in self._data.get("weeks") or [])
+
+    def _merge_weeks(self, new: list[dict[str, Any]]) -> None:
+        """Latest first; a new evaluation replaces the earlier one."""
+        weeks = {w["from"]: w for w in [*(self._data.get("weeks") or []), *new]}
+        self._data["weeks"] = [weeks[k] for k in sorted(weeks, reverse=True)][:KEEP_WEEKS]
+
+    async def add_weeks(self, new: list[dict[str, Any]]) -> None:
+        if new:
+            async with self._lock:
+                self._merge_weeks(new)
+                await self._save()
+
+    def missing_weeks(self, first: date, last: date) -> list[date]:
+        """Mondays of the full weeks in the period that are not evaluated yet."""
+        if not _WEEKLY_NEEDS <= set(self._roles()):
+            return []
+        monday = first + timedelta(days=-first.weekday() % 7)
+        out = []
+        while monday + timedelta(days=6) <= last:
+            if not self._evaluated(monday):
+                out.append(monday)
+            monday += timedelta(days=7)
+        return out
+
+    async def evaluate_week(self, first: date,
+                            reference: dict[str, Any] | None = None) -> dict[str, Any] | None:
+        """The week from Monday ``first``; None without a complete day."""
+        last = first + timedelta(days=6)
+        week = evaluate_period(await self.hours(self._weekly_roles(), first, last),
+                               first, last, self.limits)
+        if not week["days"]:
+            return None
+        week["reference"] = self._reference_key()
+        week["comparison"] = None
+        ref_range = self._reference()
+        # A week inside the reference period would be compared with itself.
+        if ref_range and not (first <= ref_range[1] and last >= ref_range[0]):
+            reference = reference or await self.reference_result()
+            if reference:
+                week["comparison"] = compare(week, reference)
+        return week
+
+    def _weekly_roles(self) -> dict[str, str]:
+        return {r: e for r, e in self._roles().items() if not r.startswith("room:")}
+
+    async def reference_result(self) -> dict[str, Any] | None:
+        ref_range = self._reference()
+        return await self._reference_result(ref_range, self._weekly_roles()) if ref_range else None
 
     async def _reference_result(self, period: tuple[date, date],
                                 roles: dict[str, str]) -> dict[str, Any]:
@@ -429,7 +490,7 @@ class HeatPumpWatcher:
         cached = await self._store.get_state(REFERENCE_KEY)
         if isinstance(cached, dict) and cached.get("key") == key:
             return cached["result"]
-        result = evaluate_period(await self._hours(roles, *period), *period, self.limits)
+        result = evaluate_period(await self.hours(roles, *period), *period, self.limits)
         if period[1] < date.today():   # still running: evaluate again next week
             await self._store.set_state(REFERENCE_KEY, {"key": key, "result": result})
         return result

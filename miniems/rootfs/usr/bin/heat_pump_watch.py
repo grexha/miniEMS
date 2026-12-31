@@ -190,26 +190,27 @@ def find_pauses(hours: Hours, limits: Limits) -> list[Pause]:
 def check_pauses(hours: Hours, day: date, limits: Limits) -> list[Finding]:
     """Pauses touching ``day``. ``hours`` should reach back further, so that a
     pause over midnight is seen as one."""
-    first, last = next(iter(hours), None), next(reversed(hours), None)
-    out = []
-    for p in find_pauses(hours, limits):
-        if p.start.date() > day or (p.end - timedelta(hours=1)).date() < day:
-            continue
-        # Cut off by the window: the real start is unknown and would move
-        # every day, so the key must not contain it.
-        key = "R1:ongoing" if p.start == first else f"R1:{p.start.isoformat()}"
-        span = f"{p.start:%d.%m. %H:%M} – {p.end:%d.%m. %H:%M}"
-        running = p.end == last + timedelta(hours=1)   # not over when checked
-        least = ("mindestens ", "at least ") if running else ("", "")
-        out.append(Finding(
-            "R1", key,
-            f"Heizpause von {least[0]}{p.hours} h ({span}), obwohl es draußen kälter als "
-            f"{_num(limits.heating_limit_c, 0)[0]} °C war",
-            f"Heating paused for {least[1]}{p.hours} h ({span}) although it was colder than "
-            f"{_num(limits.heating_limit_c, 0)[1]} °C outside",
-            {"start": p.start.isoformat(), "end": p.end.isoformat(), "hours": p.hours,
-             "running": running}))
-    return out
+    return [pause_finding(p, hours, limits) for p in find_pauses(hours, limits)
+            if p.start.date() <= day <= (p.end - timedelta(hours=1)).date()]
+
+
+def pause_finding(p: Pause, hours: Hours, limits: Limits) -> Finding:
+    """``hours``: the window the pause was found in."""
+    first, last = next(iter(hours)), next(reversed(hours))
+    # Cut off by the window: the real start is unknown and would move
+    # every day, so the key must not contain it.
+    key = "R1:ongoing" if p.start == first else f"R1:{p.start.isoformat()}"
+    span = f"{p.start:%d.%m. %H:%M} – {p.end:%d.%m. %H:%M}"
+    running = p.end == last + timedelta(hours=1)   # not over when checked
+    least = ("mindestens ", "at least ") if running else ("", "")
+    return Finding(
+        "R1", key,
+        f"Heizpause von {least[0]}{p.hours} h ({span}), obwohl es draußen kälter als "
+        f"{_num(limits.heating_limit_c, 0)[0]} °C war",
+        f"Heating paused for {least[1]}{p.hours} h ({span}) although it was colder than "
+        f"{_num(limits.heating_limit_c, 0)[1]} °C outside",
+        {"start": p.start.isoformat(), "end": p.end.isoformat(), "hours": p.hours,
+         "running": running})
 
 
 # ── R2 – jump in the flow setpoint ───────────────────────────────────────────
@@ -363,13 +364,29 @@ def find_changes(history: list[dict[str, Any]], what: str, day: date) -> list[Ch
 
 # ── Daily check ──────────────────────────────────────────────────────────────
 
-def check_day(hours: Hours, day: date, rooms: list[Room], limits: Limits) -> tuple[bool, list[Finding]]:
-    """R1–R4 and R7. (False, []) when the day has too little data."""
+def check_day(hours: Hours, day: date, rooms: list[Room], limits: Limits,
+              pauses: bool = True) -> tuple[bool, list[Finding]]:
+    """R1–R4 and R7. (False, []) when the day has too little data. Looking
+    back over many days, R1 is judged over the whole period instead (pauses)."""
     if usable_hours(hours, day) < MIN_HOURS_PER_DAY:
         return False, []
-    return True, [*check_pauses(hours, day, limits), *check_jumps(hours, day, limits),
+    return True, [*(check_pauses(hours, day, limits) if pauses else ()), *check_jumps(hours, day, limits),
                   *check_starts(hours, day, limits), *check_rooms(hours, day, rooms, limits),
                   *check_heating_rod(hours, day)]
+
+
+def checked_rules(hours: Hours, day: date, rooms: list[Room]) -> set[str]:
+    """The rules with data on a complete ``day``: no finding only means
+    something if the rule could look."""
+    rows = of_day(hours, day).values()
+    out = {"R1", "R2"}
+    out |= {rule for rule, role in (("R3", "starts"), ("R7", "heating_rod"))
+            if any(_get(r, role, "change") is not None for r in rows)}
+    if any(room.target_c is not None and all(
+            _day_mean(hours, d, room_role(room)) is not None
+            for d in (day - timedelta(days=1), day)) for room in rooms):
+        out.add("R4")
+    return out
 
 
 # ── Weekly evaluation ────────────────────────────────────────────────────────
